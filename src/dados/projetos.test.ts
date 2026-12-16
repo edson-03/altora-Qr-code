@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { CHAVEIRO_PADRAO } from '../geometria/chaveiros.ts'
 import { CONFIG_PADRAO } from '../geometria/editor.ts'
 import { importarBackup, montarBackup, validarBackup } from './backup.ts'
 import {
@@ -28,6 +29,7 @@ afterEach(() => db.close())
 const conteudo = { tipoId: 'wifi', valores: { rede: 'Casa', senha: 'segredo123', seguranca: 'WPA', oculta: '' } }
 const plaquinha: ConfigProjeto = { tipo: 'plaquinha', config: { conteudo, plaquinha: PLAQUINHA_PADRAO } }
 const placa: ConfigProjeto = { tipo: 'placa', config: { conteudo, placa: CONFIG_PADRAO } }
+const chaveiro: ConfigProjeto = { tipo: 'chaveiro', config: { conteudo, chaveiro: CHAVEIRO_PADRAO, nomes: 'Ana\nBia' } }
 
 describe('projetos no IndexedDB', () => {
   test('salvar, abrir e continuar lá depois de reabrir o banco', async () => {
@@ -84,6 +86,7 @@ describe('backup', () => {
 
   test('exportar e importar em outro banco devolve os mesmos dados', async () => {
     await criarProjeto(db, 'Um', plaquinha)
+    await criarProjeto(db, 'Chaveiros', chaveiro)
     const dois = await criarProjeto(db, 'Dois', placa)
     await atualizarProjeto(db, dois.id!, { etapa: 'impresso', observacao: 'ok' })
     const backup = await montarBackup(db, mesa)
@@ -126,6 +129,8 @@ describe('backup', () => {
     const semConfig = { ...bom.projetos[0] }
     delete semConfig.config
     expect(validarBackup({ ...bom, projetos: [semConfig] })).toEqual({ ok: false, erro: expect.stringMatching(/"config" faltando/) })
+    const semNomes = { ...bom.projetos[0], tipo: 'chaveiro', config: { conteudo, chaveiro: CHAVEIRO_PADRAO } }
+    expect(validarBackup({ ...bom, projetos: [semNomes] }).ok).toBe(false)
     expect(validarBackup(null).ok).toBe(false)
     expect(validarBackup({ ...bom, mesa: undefined }).ok).toBe(false)
   })
@@ -139,6 +144,11 @@ describe('compatibilidade com configurações antigas', () => {
     expect(c.formato).toEqual({ tipo: 'circulo', largura: 60, altura: CONFIG_PADRAO.formato.altura, raio: CONFIG_PADRAO.formato.raio })
     expect(c.nfc).toEqual(CONFIG_PADRAO.nfc)
     expect(c.furo).toEqual(CONFIG_PADRAO.furo)
+  })
+
+  test('placa antiga sem argola recebe a argola desligada', () => {
+    const { argola: _a, ...antiga } = CONFIG_PADRAO
+    expect(completarConfigPlaca(antiga as never).argola).toEqual({ ativo: false, diametro: 5, lado: 'topo' })
   })
 
   test('plaquinha sem o texto recebe o padrão', () => {

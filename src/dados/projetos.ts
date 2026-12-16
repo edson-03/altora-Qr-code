@@ -12,9 +12,9 @@ export const NOMES_ETAPAS: Record<Etapa, string> = {
   entregue: 'Entregue',
 }
 
-export const TIPOS_PROJETO = ['plaquinha', 'placa'] as const
+export const TIPOS_PROJETO = ['plaquinha', 'placa', 'chaveiro'] as const
 export type TipoProjeto = (typeof TIPOS_PROJETO)[number]
-export const NOMES_TIPOS: Record<TipoProjeto, string> = { plaquinha: 'Plaquinha', placa: 'Placa' }
+export const NOMES_TIPOS: Record<TipoProjeto, string> = { plaquinha: 'Plaquinha', placa: 'Placa', chaveiro: 'Chaveiros' }
 
 /** Conteúdo do QR: o tipo escolhido e os campos preenchidos. */
 export type ConteudoSalvo = { tipoId: string; valores: Record<string, string> }
@@ -35,6 +35,8 @@ export const PLAQUINHA_PADRAO: EstadoPlaquinha = {
 export type ConfigProjeto =
   | { tipo: 'plaquinha'; config: { conteudo: ConteudoSalvo; plaquinha: EstadoPlaquinha } }
   | { tipo: 'placa'; config: { conteudo: ConteudoSalvo; placa: ConfigPlaca } }
+  /** `nomes`: a lista como foi digitada, um nome por linha. */
+  | { tipo: 'chaveiro'; config: { conteudo: ConteudoSalvo; chaveiro: ConfigPlaca; nomes: string } }
 
 export type Projeto = {
   id?: number
@@ -103,9 +105,8 @@ export async function listarProjetos(db: BancoProjetos, busca = '', etapa: Etapa
   )
 }
 
-/** Completa com os valores padrão os campos que faltarem numa configuração antiga de placa. */
-export function completarConfigPlaca(salva: Partial<ConfigPlaca>): ConfigPlaca {
-  const d = CONFIG_PADRAO
+/** Completa com os valores padrão os campos que faltarem numa configuração antiga de placa ou chaveiro. */
+export function completarConfigPlaca(salva: Partial<ConfigPlaca>, d: ConfigPlaca = CONFIG_PADRAO): ConfigPlaca {
   return {
     ...d,
     ...salva,
@@ -118,6 +119,7 @@ export function completarConfigPlaca(salva: Partial<ConfigPlaca>): ConfigPlaca {
     furo: { ...d.furo, ...salva.furo },
     suporte: { ...d.suporte, ...salva.suporte },
     nfc: { ...d.nfc, ...salva.nfc },
+    argola: { ...d.argola, ...salva.argola },
   }
 }
 

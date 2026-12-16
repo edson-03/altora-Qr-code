@@ -44,9 +44,11 @@ function problemaProjeto(p: unknown): string | null {
     if (!Object.values(q.campos).every(ehTexto)) return 'medidas da plaquinha precisam ser texto'
     if (!ehCor(q.corBase) || !ehCor(q.corQR)) return 'cores da plaquinha inválidas'
   } else {
-    const placa = c.placa
-    if (!ehObjeto(placa) || !ehObjeto(placa.formato)) return 'configuração da placa faltando'
-    if (placa.cores !== undefined && !(Array.isArray(placa.cores) && placa.cores.every(ehCor))) return 'cores da placa inválidas'
+    const placa = p.tipo === 'placa' ? c.placa : c.chaveiro
+    const nome = p.tipo === 'placa' ? 'da placa' : 'do chaveiro'
+    if (!ehObjeto(placa) || !ehObjeto(placa.formato)) return `configuração ${nome} faltando`
+    if (placa.cores !== undefined && !(Array.isArray(placa.cores) && placa.cores.every(ehCor))) return `cores ${nome} inválidas`
+    if (p.tipo === 'chaveiro' && !ehTexto(c.nomes)) return 'lista de nomes do chaveiro inválida'
   }
   return null
 }

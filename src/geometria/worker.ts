@@ -6,6 +6,8 @@ import type { MatrizQR } from '../qr/matriz.ts'
 import type { ConfigPlaca } from './editor.ts'
 import type { ParametrosPlaca } from './medidas.ts'
 import { gerarPlaca, type Malha, type Placa } from './placa.ts'
+import { gerarChaveiros, type LoteChaveiros } from './chaveiros.ts'
+import type { Mesa } from './layout.ts'
 import { gerarPlacaEditor, type IconeContornos, type PlacaEditor } from './placaEditor.ts'
 
 export type PedidoPlaca = { matriz: MatrizQR; parametros: ParametrosPlaca }
@@ -14,7 +16,14 @@ export type RespostaPlaca = { ok: true; placa: Placa } | { ok: false; erro: stri
 export type PedidoEditor = { config: ConfigPlaca; matriz: MatrizQR | null; icone: IconeContornos | null }
 export type RespostaEditor = { ok: true; placa: PlacaEditor } | { ok: false; erro: string }
 
-export type Mensagem = { id: number } & ({ tipo: 'plaquinha'; pedido: PedidoPlaca } | { tipo: 'editor'; pedido: PedidoEditor })
+export type PedidoChaveiros = PedidoEditor & { nomes: string[]; mesa: Mesa }
+export type RespostaChaveiros = { ok: true; lote: LoteChaveiros } | { ok: false; erro: string }
+
+export type Mensagem = { id: number } & (
+  | { tipo: 'plaquinha'; pedido: PedidoPlaca }
+  | { tipo: 'editor'; pedido: PedidoEditor }
+  | { tipo: 'chaveiros'; pedido: PedidoChaveiros }
+)
 
 let wasm: Promise<ManifoldToplevel> | null = null
 let fonte: Promise<Font> | null = null
@@ -37,6 +46,12 @@ self.onmessage = async ({ data }: MessageEvent<Mensagem>) => {
       const placa = gerarPlaca(m, matriz, parametros, f)
       const resposta: RespostaPlaca = { ok: true, placa }
       self.postMessage({ id, resposta }, { transfer: buffers([placa.malha, placa.partes.base.malha, placa.partes.qr.malha]) })
+    } else if (data.tipo === 'chaveiros') {
+      const { config, matriz, icone, nomes, mesa } = data.pedido
+      const [m, f] = await Promise.all([carregarWasm(), carregarFonte()])
+      const lote = gerarChaveiros(m, config, nomes, matriz, f, icone, mesa)
+      const resposta: RespostaChaveiros = { ok: true, lote }
+      self.postMessage({ id, resposta }, { transfer: buffers(lote.chaveiros.flatMap((c) => c.partes.map((p) => p.malha))) })
     } else {
       const { config, matriz, icone } = data.pedido
       const temTexto = [config.titulo, config.subtitulo].some((t) => t.ativo && t.texto.trim())

@@ -13,11 +13,12 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 | Marco: primeira peça impressa e lida | **pendente**: o usuário ainda não tem impressora (vai comprar). Os padrões podem mudar depois do teste | — |
 | 4A. Editor de placas: formas, elementos, cores, avisos | concluída | `ed206e2` |
 | 4B. Furo, base de mesa, NFC e pausa | concluída; faltam os testes de impressão (encaixe do chip e leitura NFC através do plástico) | `ae2a219` |
-| 5. Projetos e produção | concluída | "Etapa 5" no git log |
+| 5. Projetos e produção | concluída | `a77d6fb` |
+| 6. Chaveiros | concluída; falta o teste de puxão da argola (precisa da impressora) | "Etapa 6" no git log |
 
 `docs/engenharia-reversa-qrcodeon.md` ainda não está na pasta.
 
-**Quando a impressora chegar:** ajustar a mesa em Configurações, fazer o marco (plaquinhas A, B e C e leitura com dois celulares) e imprimir de verdade o que foi conferido só no fatiador nas Etapas 2 e 3. Na Etapa 4: imprimir o disco de teste da cavidade, ajustar a folga, conferir o encaixe do chip e a leitura NFC através do plástico, e marcar esses itens no PLANO.md. Ajustar os padrões de largura e relevo conforme o resultado.
+**Quando a impressora chegar:** ajustar a mesa em Configurações, fazer o marco (plaquinhas A, B e C e leitura com dois celulares) e imprimir de verdade o que foi conferido só no fatiador nas Etapas 2 e 3. Na Etapa 4: imprimir o disco de teste da cavidade, ajustar a folga, conferir o encaixe do chip e a leitura NFC através do plástico, e marcar esses itens no PLANO.md. Ajustar os padrões de largura e relevo conforme o resultado. Na Etapa 6: imprimir um chaveiro e dar um puxão firme na argola; se quebrar, aumentar `PAREDE_ARGOLA` ou a espessura padrão.
 
 ## Decisões fora do PLANO.md
 
@@ -66,12 +67,23 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - `arquivo3MF` recebe uma lista de objetos, cada um com as suas partes e o seu item de impressão.
 
 **Projetos e backup (5)**
-- Projeto guarda nome, observação, tipo (`plaquinha` ou `placa`), etapa, datas e a configuração (conteúdo do QR + medidas/cores/elementos). Nada de arquivo 3D: ao abrir, a tela gera de novo.
+- Projeto guarda nome, observação, tipo (`plaquinha`, `placa` ou `chaveiro`), etapa, datas e a configuração (conteúdo do QR + medidas/cores/elementos). Nada de arquivo 3D: ao abrir, a tela gera de novo.
 - Telas Criar e Placas recebem `projeto` e `aoSalvar`. O estado da plaquinha subiu para `TelaCriar` (`EstadoPlaquinha`, números como texto).
 - `App` guarda o projeto aberto e uma "sessão": abrir projeto ou clicar no menu recria a tela (e limpa o projeto aberto).
 - Ao abrir, `completarConfigPlaca`/`completarPlaquinha` preenchem campos que faltarem com os padrões.
 - Backup JSON: `app`, `versao: 1`, `exportadoEm`, `mesa`, `projetos`. Validação total antes de gravar; importação em transação. "Adicionar" não apaga nada; "Substituir tudo" pede confirmação e também restaura a mesa. Repetidos não são juntados.
 - Exportar avisa que o arquivo pode ter senhas de Wi-Fi e chaves Pix.
+
+**Chaveiros (6)**
+- Formatos: círculo, retângulo arredondado e gota (novo tipo `gota` no editor: dois círculos unidos por `hull`, o grande embaixo; precisa ser mais alta que larga). Na gota, o raio da ponta é ajustado para o raio externo da argola e o furo fica na ponta.
+- Argola: furo de 4 a 6 mm (padrão 5), parede de 2,5 mm em volta. No círculo e no retângulo vira uma aba redonda à esquerda ou em cima, entrando 2,5 mm na peça. A argola também existe na placa do editor (`argola` em `ConfigPlaca`, desligada por padrão).
+- Texto com margem de 3 mm de cada lado (80% da largura no círculo e na gota). Nome comprido diminui a letra (`larguraMax` no elemento de texto); aviso abaixo de 4 mm com os nomes afetados.
+- Lista de até 50 nomes, um por linha, linhas vazias ignoradas. Cada nome vira um chaveiro, todos com a mesma configuração.
+- Distribuição na mesa em fileiras, 5 mm entre peças (`arranjo.ts`). Se não couber, aviso "cabem X de N" e o 3MF sai com todos; o usuário divide no fatiador.
+- 3MF: um objeto por chaveiro, com o nome dele, e as partes por cor.
+- `medidas` da placa do editor agora vêm da caixa da peça (inclui a aba da argola).
+- Projeto tipo `chaveiro` guarda conteúdo do QR, configuração e o texto da lista de nomes.
+- Peças comuns do formulário saíram de `TelaPlacas` para `componentes/Formulario.tsx`.
 
 ## Mapa do código
 
@@ -82,11 +94,12 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - `src/geometria/worker.ts` e `cliente.ts`: geração no Web Worker.
 - `src/geometria/cores.ts`: contraste, avisos de cor e peso em PLA.
 - `src/geometria/editor.ts`: tipos, padrões e validação da placa do editor. `layout.ts`: avisos de sobreposição, fora da placa e mesa. `svg.ts`: leitura do ícone. `placaEditor.ts`: geometria do editor, uma parte por cor, furo, cavidade NFC e base de mesa. `malhaTeste.ts`: funções de teste (malha fechada, caixa).
+- `src/geometria/chaveiros.ts`: padrão do chaveiro, ajuste do texto e da gota, leitura dos nomes e geração do lote. `arranjo.ts`: distribuição em fileiras na mesa.
 - `src/dados/configuracoes.ts`: tamanho da mesa no `localStorage`.
 - `src/dados/projetos.ts`: tipos, banco dexie e operações dos projetos. `backup.ts`: montar, validar e importar backup.
 - `src/exportar/stl.ts`: STL binário. `src/exportar/tresmf.ts`: 3MF com fflate.
 - `src/componentes/useConteudoQR.ts` e `CamposQR.tsx`: formulário do QR, usado em Criar e Placas. `CampoNumero.tsx`: campo de mm com vírgula. `VistaCima.tsx`: vista 2D com as caixas.
-- `src/telas/TelaPlacas.tsx`: editor de placas. `TelaConfiguracoes.tsx`: mesa. `TelaProjetos.tsx`: lista, busca, etapas e backup. `src/componentes/SalvarProjeto.tsx`: salvar, salvar alterações, salvar como novo.
+- `src/telas/TelaPlacas.tsx`: editor de placas. `TelaConfiguracoes.tsx`: mesa. `TelaChaveiros.tsx`: chaveiros com lista de nomes. `src/componentes/Formulario.tsx`: blocos, seletores de cor/posição, editor de texto e download, usados em Placas e Chaveiros. `TelaProjetos.tsx`: lista, busca, etapas e backup. `src/componentes/SalvarProjeto.tsx`: salvar, salvar alterações, salvar como novo.
 - `src/telas/TelaCriar.tsx`: formulário e QR. `src/componentes/Plaquinha.tsx`: controles, cores, avisos, peso e downloads. `src/componentes/Previa3D.tsx`: prévia com three e OrbitControls, desenhada só quando algo muda.
 
 ## Armadilhas já resolvidas
@@ -98,5 +111,5 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - O jsdom não tem WebGL: a prévia só é montada quando existe peça, e os testes da interface nunca chegam lá.
 - `zipSync` do fflate devolve um tipo genérico demais para `Blob`; `tresmf.ts` converte o tipo com `as`.
 - O build avisa que o JS principal passa de 500 kB, por causa do three. Para uso local isso não atrapalha.
-- O worker atende dois tipos de pedido (`plaquinha` e `editor`), com o mesmo esquema de número por pedido.
+- O worker atende três tipos de pedido (`plaquinha`, `editor` e `chaveiros`), com o mesmo esquema de número por pedido.
 - O oxlint avisa `set-state-in-effect` nas telas com geração automática. É só aviso de estilo.

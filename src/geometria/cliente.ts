@@ -1,6 +1,14 @@
-import type { Mensagem, PedidoEditor, PedidoPlaca, RespostaEditor, RespostaPlaca } from './worker.ts'
+import type {
+  Mensagem,
+  PedidoChaveiros,
+  PedidoEditor,
+  PedidoPlaca,
+  RespostaChaveiros,
+  RespostaEditor,
+  RespostaPlaca,
+} from './worker.ts'
 
-type Resposta = RespostaPlaca | RespostaEditor
+type Resposta = RespostaPlaca | RespostaEditor | RespostaChaveiros
 type SemId<T> = T extends unknown ? Omit<T, 'id'> : never
 
 let worker: Worker | null = null
@@ -32,3 +40,6 @@ export const gerarPlacaNoWorker = (pedido: PedidoPlaca) =>
 
 export const gerarPlacaEditorNoWorker = (pedido: PedidoEditor) =>
   enviar({ tipo: 'editor', pedido }) as Promise<RespostaEditor>
+
+export const gerarChaveirosNoWorker = (pedido: PedidoChaveiros) =>
+  enviar({ tipo: 'chaveiros', pedido }) as Promise<RespostaChaveiros>

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CampoNumero } from '../componentes/CampoNumero.tsx'
 import { CamposQR } from '../componentes/CamposQR.tsx'
+import { Ativo, baixarArquivo, Bloco, EditorTexto, EscolhaCor, Lista, Posicao } from '../componentes/Formulario.tsx'
 import { Previa3D } from '../componentes/Previa3D.tsx'
 import { useConteudoQR } from '../componentes/useConteudoQR.ts'
 import { VistaCima } from '../componentes/VistaCima.tsx'
@@ -15,8 +16,6 @@ import {
   SUPORTE,
   validarConfig,
   type ConfigPlaca,
-  type ElementoTexto,
-  type IndiceCor,
   type TipoFormato,
 } from '../geometria/editor.ts'
 import { avisosLayout } from '../geometria/layout.ts'
@@ -33,14 +32,6 @@ const textoSemaforo = {
   vermelho: 'pequeno demais; aumente o QR ou encurte o conteúdo',
 }
 
-function baixarArquivo(dados: BlobPart, nome: string, tipo: string) {
-  const url = URL.createObjectURL(new Blob([dados], { type: tipo }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nome
-  a.click()
-  URL.revokeObjectURL(url)
-}
 
 type ProjetoPlaca = Extract<Projeto, { tipo: 'placa' }>
 
@@ -324,90 +315,5 @@ export function TelaPlacas({ projeto, aoSalvar }: { projeto: ProjetoPlaca | null
         </div>
       </div>
     </section>
-  )
-}
-
-function Bloco({ titulo, aberto, children }: { titulo: string; aberto?: boolean; children: ReactNode }) {
-  return (
-    <details open={aberto} className="rounded-md border border-slate-200 bg-white">
-      <summary className="cursor-pointer px-3 py-2 font-medium">{titulo}</summary>
-      <div className="space-y-3 border-t border-slate-200 p-3">{children}</div>
-    </details>
-  )
-}
-
-function Ativo({ valor, mudar, rotulo = 'Mostrar na placa' }: { valor: boolean; mudar: (v: boolean) => void; rotulo?: string }) {
-  return (
-    <label className="flex items-center gap-2">
-      <input type="checkbox" checked={valor} onChange={(e) => mudar(e.target.checked)} />
-      <span className="text-sm font-medium">{rotulo}</span>
-    </label>
-  )
-}
-
-function Posicao({ elem, mudar }: { elem: { x: number; y: number }; mudar: (p: { x?: number; y?: number }) => void }) {
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      <CampoNumero rotulo="Posição X (mm)" valor={elem.x} mudar={(x) => mudar({ x })} />
-      <CampoNumero rotulo="Posição Y (mm)" valor={elem.y} mudar={(y) => mudar({ y })} />
-    </div>
-  )
-}
-
-function EscolhaCor({ cores, valor, mudar }: { cores: string[]; valor: IndiceCor; mudar: (c: IndiceCor) => void }) {
-  return (
-    <label className="block">
-      <span className="text-sm font-medium">Cor</span>
-      <select
-        className={estiloEntrada}
-        value={valor}
-        onChange={(e) => mudar(Number(e.target.value) as IndiceCor)}
-        style={{ borderLeft: `12px solid ${cores[valor]}` }}
-      >
-        {cores.map((_, i) => (
-          <option key={i} value={i}>
-            Cor {i + 1}{i === 0 ? ' (base)' : ''}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
-function EditorTexto({
-  titulo,
-  elem,
-  cores,
-  mudar,
-}: {
-  titulo: string
-  elem: ElementoTexto
-  cores: string[]
-  mudar: (p: Partial<ElementoTexto>) => void
-}) {
-  return (
-    <Bloco titulo={titulo}>
-      <Ativo valor={elem.ativo} mudar={(ativo) => mudar({ ativo })} />
-      <label className="block">
-        <span className="text-sm font-medium">Texto</span>
-        <input className={estiloEntrada} value={elem.texto} onChange={(e) => mudar({ texto: e.target.value })} />
-      </label>
-      <Posicao elem={elem} mudar={mudar} />
-      <div className="grid grid-cols-2 gap-3">
-        <CampoNumero rotulo="Altura da letra (mm)" valor={elem.altura} mudar={(altura) => mudar({ altura })} />
-        <EscolhaCor cores={cores} valor={elem.cor} mudar={(cor) => mudar({ cor })} />
-      </div>
-    </Bloco>
-  )
-}
-
-function Lista({ itens, estilo, papel }: { itens: string[]; estilo: string; papel: 'alert' | 'status' }) {
-  if (!itens.length) return null
-  return (
-    <ul role={papel} className={`list-disc rounded-md p-3 pl-8 text-sm ${estilo}`}>
-      {itens.map((t) => (
-        <li key={t}>{t}</li>
-      ))}
-    </ul>
   )
 }

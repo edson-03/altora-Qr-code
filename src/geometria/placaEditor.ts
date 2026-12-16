@@ -3,7 +3,10 @@ import type { Font } from 'opentype.js'
 import type { MatrizQR } from '../qr/matriz.ts'
 import {
   calcularNfc,
+  centroArgola,
+  circulosGota,
   comprimentoSuporte,
+  raioExternoArgola,
   dimensoes,
   SUPORTE,
   validarConfig,
@@ -31,6 +34,8 @@ export type PlacaEditor = {
   /** Base de mesa, já posicionada ao lado da placa. */
   suporte: { malha: Malha; volume: number } | null
   nfc: CalculoNfc | null
+  /** Altura real da letra (mm), depois de ajustar à largura máxima. */
+  alturasTexto: Partial<Record<'titulo' | 'subtitulo', number>>
 }
 
 const SEGMENTOS_CIRCULO = 96
@@ -56,11 +61,13 @@ export function gerarPlacaEditor(
     caixas[nome] = caixa
   }
 
+  const alturasTexto: PlacaEditor['alturasTexto'] = {}
   for (const nome of ['titulo', 'subtitulo'] as const) {
     const t = c[nome]
     if (!t.ativo || !t.texto.trim() || !fonte) continue
-    const { contornos } = contornosTexto(fonte, t.texto.trim(), t.altura, Infinity)
-    incluir(nome, t.cor, contornos.map((ct) => ct.map(([x, y]) => [x + t.x, y + t.y - t.altura / 2] as Ponto)))
+    const { contornos, alturaLetra } = contornosTexto(fonte, t.texto.trim(), t.altura, t.larguraMax ?? Infinity)
+    alturasTexto[nome] = alturaLetra
+    incluir(nome, t.cor, contornos.map((ct) => ct.map(([x, y]) => [x + t.x, y + t.y - alturaLetra / 2] as Ponto)))
   }
 
   let moduloQR: number | null = null
@@ -94,15 +101,31 @@ export function gerarPlacaEditor(
     const f = c.formato
     let contorno: CrossSection
     if (f.tipo === 'circulo') contorno = g(wasm.CrossSection.circle(largura / 2, SEGMENTOS_CIRCULO))
-    else if (f.raio > 0) {
+    else if (f.tipo === 'gota') {
+      const { R, yGrande, r, yPonta } = circulosGota(f)
+      const grande = g(g(wasm.CrossSection.circle(R, SEGMENTOS_CIRCULO)).translate([0, yGrande]))
+      const ponta = g(g(wasm.CrossSection.circle(r, SEGMENTOS_CIRCULO)).translate([0, yPonta]))
+      contorno = g(wasm.CrossSection.hull([grande, ponta]))
+    } else if (f.raio > 0) {
       const miolo = g(wasm.CrossSection.square([largura - 2 * f.raio, altura - 2 * f.raio], true))
       contorno = g(miolo.offset(f.raio, 'Round', 2, SEGMENTOS_CIRCULO))
     } else contorno = g(wasm.CrossSection.square([largura, altura], true))
 
-    // Furo: atravessa a base e qualquer relevo no caminho.
-    const furo = c.furo.ativo
-      ? g(g(wasm.Manifold.cylinder(c.espessura + c.relevo + 2, c.furo.diametro / 2, c.furo.diametro / 2, SEGMENTOS_FURO)).translate([c.furo.x, c.furo.y, -1]))
-      : null
+    // Furos (o do usuário e o da argola): atravessam a base e qualquer relevo no caminho.
+    const cilindroFuro = (d: number, x: number, y: number) =>
+      g(g(wasm.Manifold.cylinder(c.espessura + c.relevo + 2, d / 2, d / 2, SEGMENTOS_FURO)).translate([x, y, -1]))
+    const furos: Manifold[] = []
+    if (c.furo.ativo) furos.push(cilindroFuro(c.furo.diametro, c.furo.x, c.furo.y))
+    if (c.argola.ativo) {
+      const [ax, ay] = centroArgola(f, c.argola)
+      // Fora da gota, a argola é uma aba redonda que entra PAREDE_ARGOLA mm na peça.
+      if (f.tipo !== 'gota') {
+        const aba = g(g(wasm.CrossSection.circle(raioExternoArgola(c.argola.diametro), SEGMENTOS_CIRCULO)).translate([ax, ay]))
+        contorno = g(contorno.add(aba))
+      }
+      furos.push(cilindroFuro(c.argola.diametro, ax, ay))
+    }
+    const furo = furos.length ? g(wasm.Manifold.union(furos)) : null
 
     // Os elementos são cortados no contorno da placa, para nada ficar no ar.
     const relevos: (Manifold | null)[] = porCor.map((polys) => {
@@ -126,7 +149,9 @@ export function gerarPlacaEditor(
       base = g(base.subtract(cavidade))
     }
 
-    const centro: [number, number, number] = [largura / 2, altura / 2, 0]
+    // A peça é movida para o canto ficar em (0, 0); com a aba da argola, a caixa cresce.
+    const limites = contorno.bounds()
+    const centro: [number, number, number] = [-limites.min[0], -limites.min[1], 0]
     const partes: ParteCor[] = []
     const adicionar = (m: Manifold, i: IndiceCor) => {
       const movida = g(m.translate(centro))
@@ -147,11 +172,16 @@ export function gerarPlacaEditor(
     return {
       partes,
       caixas,
-      medidas: { largura, altura, espessuraTotal: c.espessura + (temRelevo ? c.relevo : 0) },
+      medidas: {
+        largura: limites.max[0] - limites.min[0],
+        altura: limites.max[1] - limites.min[1],
+        espessuraTotal: c.espessura + (temRelevo ? c.relevo : 0),
+      },
       volume: partes.reduce((s, p) => s + p.volume, 0),
       moduloQR,
       suporte,
       nfc,
+      alturasTexto,
     }
   } finally {
     lixo.forEach((o) => o.delete())

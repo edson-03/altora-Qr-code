@@ -15,6 +15,7 @@ test('troca de tela ao clicar no menu', () => {
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Chaveiros' }))
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Chaveiros')
+  expect(screen.getByText('1 nome(s). Nomes compridos ficam com a letra menor para caber.')).toBeTruthy()
 })
 
 test('abre a tela Placas com o editor e a tela Configurações com a mesa', () => {

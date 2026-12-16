@@ -232,7 +232,7 @@ distribuí-las na mesa com espaçamento de 5 mm.
 ```
 
 **Pronto quando:**
-- [ ] Uma lista de 5 nomes gera 5 chaveiros sem sobreposição
+- [x] Uma lista de 5 nomes gera 5 chaveiros sem sobreposição
 - [ ] A argola resiste a um puxão firme
 
 ---

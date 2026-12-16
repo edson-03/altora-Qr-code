@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Projeto } from './dados/projetos.ts'
+import { TelaChaveiros } from './telas/TelaChaveiros.tsx'
 import { TelaConfiguracoes } from './telas/TelaConfiguracoes.tsx'
 import { TelaCriar } from './telas/TelaCriar.tsx'
 import { TelaPlacas } from './telas/TelaPlacas.tsx'
@@ -22,7 +23,7 @@ export default function App() {
   }
   const abrir = (p: Projeto) => {
     setProjeto(p)
-    setAtual(p.tipo === 'placa' ? 'Placas' : 'Criar')
+    setAtual(p.tipo === 'placa' ? 'Placas' : p.tipo === 'chaveiro' ? 'Chaveiros' : 'Criar')
     setSessao((s) => s + 1)
   }
 
@@ -53,6 +54,8 @@ export default function App() {
           <TelaCriar key={sessao} projeto={projeto?.tipo === 'plaquinha' ? projeto : null} aoSalvar={setProjeto} />
         ) : atual === 'Placas' ? (
           <TelaPlacas key={sessao} projeto={projeto?.tipo === 'placa' ? projeto : null} aoSalvar={setProjeto} />
+        ) : atual === 'Chaveiros' ? (
+          <TelaChaveiros key={sessao} projeto={projeto?.tipo === 'chaveiro' ? projeto : null} aoSalvar={setProjeto} />
         ) : atual === 'Projetos' ? (
           <TelaProjetos abrir={abrir} />
         ) : atual === 'Configurações' ? (

@@ -1,21 +1,30 @@
 /** Configuração da placa do editor. Posições em mm a partir do centro da placa, Y para cima. */
 
-export type TipoFormato = 'retangulo' | 'quadrado' | 'circulo'
+export type TipoFormato = 'retangulo' | 'quadrado' | 'circulo' | 'gota'
 
 export type Formato = {
   tipo: TipoFormato
-  /** Largura do retângulo, lado do quadrado ou diâmetro do círculo. */
+  /** Largura do retângulo e da gota, lado do quadrado ou diâmetro do círculo. */
   largura: number
-  /** Só no retângulo. */
+  /** Só no retângulo e na gota. */
   altura: number
-  /** Raio do canto; não vale para o círculo. */
+  /** Raio do canto; na gota, raio da ponta; não vale para o círculo. */
   raio: number
 }
 
 /** Índice da cor (0 a 3). A cor 0 é sempre a da base. */
 export type IndiceCor = 0 | 1 | 2 | 3
 
-export type ElementoTexto = { ativo: boolean; texto: string; x: number; y: number; altura: number; cor: IndiceCor }
+export type ElementoTexto = {
+  ativo: boolean
+  texto: string
+  x: number
+  y: number
+  altura: number
+  cor: IndiceCor
+  /** Se definido, a letra diminui para o texto caber nesta largura (mm). */
+  larguraMax?: number
+}
 export type ElementoQR = { ativo: boolean; x: number; y: number; tamanho: number; cor: IndiceCor }
 export type ElementoIcone = { ativo: boolean; svg: string; x: number; y: number; largura: number; cor: IndiceCor }
 export type Furo = { ativo: boolean; diametro: number; x: number; y: number }
@@ -29,6 +38,9 @@ export type Nfc = {
   y: number
 }
 
+/** Argola de chaveiro: aba com furo. Na gota, o furo fica dentro da ponta. */
+export type Argola = { ativo: boolean; diametro: number; lado: 'topo' | 'esquerda' }
+
 export type ConfigPlaca = {
   formato: Formato
   espessura: number
@@ -41,6 +53,7 @@ export type ConfigPlaca = {
   furo: Furo
   suporte: { ativo: boolean }
   nfc: Nfc
+  argola: Argola
 }
 
 export type NomeElemento = 'titulo' | 'subtitulo' | 'qr' | 'icone' | 'furo'
@@ -65,6 +78,24 @@ export const CONFIG_PADRAO: ConfigPlaca = {
   furo: { ativo: false, diametro: 5, x: 0, y: 48 },
   suporte: { ativo: false },
   nfc: { ativo: false, diametro: 25, folga: 0.6, espessura: 1, camada: 0.2, x: 0, y: 0 },
+  argola: { ativo: false, diametro: 5, lado: 'topo' },
+}
+
+/** Parede de plástico em volta do furo da argola, em mm. */
+export const PAREDE_ARGOLA = 2.5
+export const raioExternoArgola = (diametro: number) => diametro / 2 + PAREDE_ARGOLA
+
+/** Centros dos dois círculos da gota (grande embaixo, ponta em cima), com a peça centrada na origem. */
+export function circulosGota(f: Formato) {
+  const R = f.largura / 2
+  return { R, yGrande: -f.altura / 2 + R, r: f.raio, yPonta: f.altura / 2 - f.raio }
+}
+
+/** Centro do furo da argola, a partir do centro da peça. */
+export function centroArgola(f: Formato, a: Argola): [number, number] {
+  if (f.tipo === 'gota') return [0, circulosGota(f).yPonta]
+  const { largura, altura } = dimensoes(f)
+  return a.lado === 'topo' ? [0, altura / 2 + a.diametro / 2] : [-largura / 2 - a.diametro / 2, 0]
 }
 
 /** Medidas da base de mesa. */
@@ -78,7 +109,7 @@ export const PAREDE_MINIMA = 1.5
 
 /** Largura e altura externas da placa. */
 export function dimensoes(f: Formato): { largura: number; altura: number } {
-  if (f.tipo === 'retangulo') return { largura: f.largura, altura: f.altura }
+  if (f.tipo === 'retangulo' || f.tipo === 'gota') return { largura: f.largura, altura: f.altura }
   return { largura: f.largura, altura: f.largura }
 }
 
@@ -86,10 +117,28 @@ export function dimensoes(f: Formato): { largura: number; altura: number } {
 export function dentroDoFormato(f: Formato, x: number, y: number): boolean {
   const { largura, altura } = dimensoes(f)
   if (f.tipo === 'circulo') return x * x + y * y <= (largura / 2) ** 2 + 1e-9
+  if (f.tipo === 'gota') return dentroDaGota(f, x, y)
   if (Math.abs(x) > largura / 2 + 1e-9 || Math.abs(y) > altura / 2 + 1e-9) return false
   const dx = Math.max(Math.abs(x) - (largura / 2 - f.raio), 0)
   const dy = Math.max(Math.abs(y) - (altura / 2 - f.raio), 0)
   return dx * dx + dy * dy <= f.raio * f.raio + 1e-9
+}
+
+/** Ponto dentro do envoltório dos dois círculos da gota. */
+function dentroDaGota(f: Formato, x: number, y: number): boolean {
+  const { R, yGrande, r, yPonta } = circulosGota(f)
+  const e = 1e-9
+  if (x * x + (y - yGrande) ** 2 <= R * R + e || x * x + (y - yPonta) ** 2 <= r * r + e) return true
+  // Faixa entre as duas tangentes externas.
+  const d = yPonta - yGrande
+  const seno = (R - r) / d
+  const cosseno = Math.sqrt(Math.max(0, 1 - seno * seno))
+  // Como a ponta é menor, as tangentes encostam um pouco abaixo do centro de cada círculo.
+  const y1 = yGrande - R * seno
+  const y2 = yPonta - r * seno
+  if (y < y1 || y > y2) return false
+  const t = (y - y1) / (y2 - y1)
+  return Math.abs(x) <= R * cosseno + t * (r * cosseno - R * cosseno) + e
 }
 
 export type CalculoNfc = {
@@ -144,8 +193,11 @@ export function validarConfig(c: ConfigPlaca): string[] {
   const f = c.formato
   const nomeLargura = f.tipo === 'circulo' ? 'Diâmetro' : f.tipo === 'quadrado' ? 'Lado' : 'Largura'
   faixa(erros, nomeLargura, f.largura, 15, 300)
-  if (f.tipo === 'retangulo') faixa(erros, 'Altura', f.altura, 15, 300)
-  if (f.tipo !== 'circulo') {
+  if (f.tipo === 'retangulo' || f.tipo === 'gota') faixa(erros, 'Altura', f.altura, 15, 300)
+  if (f.tipo === 'gota') {
+    if (f.altura <= f.largura) erros.push('Gota: a altura precisa ser maior que a largura.')
+    faixa(erros, 'Raio da ponta', f.raio, 1, Math.floor((f.largura / 2 - 0.5) * 10) / 10)
+  } else if (f.tipo !== 'circulo') {
     const { largura, altura } = dimensoes(f)
     const max = Math.min(largura, altura) / 2
     faixa(erros, 'Raio do canto', f.raio, 0, Number.isFinite(max) ? Math.floor(max * 10) / 10 : 0)
@@ -171,6 +223,7 @@ export function validarConfig(c: ConfigPlaca): string[] {
     faixa(erros, 'Ícone: largura', c.icone.largura, 3, 300)
     posicao('Ícone', c.icone)
   }
+  if (c.argola.ativo) faixa(erros, 'Argola: diâmetro do furo', c.argola.diametro, 4, 6)
   if (c.furo.ativo) {
     faixa(erros, 'Furo: diâmetro', c.furo.diametro, 2, 15)
     posicao('Furo', c.furo)
