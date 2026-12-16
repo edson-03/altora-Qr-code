@@ -168,9 +168,14 @@ export function Plaquinha({ matriz }: { matriz: MatrizQR | null }) {
               onClick={() =>
                 placa &&
                 baixarArquivo(
-                  arquivo3MF('Plaquinha', [
-                    { nome: 'Base', cor: corBase, malha: placa.partes.base.malha },
-                    { nome: 'QR', cor: corQR, malha: placa.partes.qr.malha },
+                  arquivo3MF([
+                    {
+                      nome: 'Plaquinha',
+                      partes: [
+                        { nome: 'Base', cor: corBase, malha: placa.partes.base.malha },
+                        { nome: 'QR', cor: corQR, malha: placa.partes.qr.malha },
+                      ],
+                    },
                   ]),
                   `${nomeArquivo}.3mf`,
                   'model/3mf',

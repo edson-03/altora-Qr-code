@@ -1,8 +1,10 @@
 import { dimensoes, NOMES_ELEMENTOS, type Formato, type NomeElemento } from '../geometria/editor.ts'
 import type { Caixas } from '../geometria/layout.ts'
 
-/** Vista de cima da placa com a caixa de cada elemento. Y para cima, como na peça. */
-export function VistaCima({ formato, caixas }: { formato: Formato; caixas: Caixas }) {
+export type CirculoVista = { x: number; y: number; r: number; rotulo: string }
+
+/** Vista de cima da placa com a caixa de cada elemento e os círculos do furo e do NFC. Y para cima, como na peça. */
+export function VistaCima({ formato, caixas, circulos = [] }: { formato: Formato; caixas: Caixas; circulos?: CirculoVista[] }) {
   const { largura, altura } = dimensoes(formato)
   const folga = Math.max(largura, altura) * 0.05
   const raio = formato.tipo === 'circulo' ? largura / 2 : formato.raio
@@ -15,7 +17,15 @@ export function VistaCima({ formato, caixas }: { formato: Formato; caixas: Caixa
       aria-label="Vista de cima da placa"
     >
       <rect x={-largura / 2} y={-altura / 2} width={largura} height={altura} rx={raio} fill="#fff" stroke="#64748b" strokeWidth={fonte * 0.15} />
-      {(Object.entries(caixas) as [NomeElemento, [number, number, number, number]][]).map(([nome, [x0, y0, x1, y1]]) => (
+      {circulos.map((c) => (
+        <g key={c.rotulo}>
+          <circle cx={c.x} cy={-c.y} r={c.r} fill="rgba(234, 88, 12, 0.1)" stroke="#ea580c" strokeWidth={fonte * 0.12} strokeDasharray={`${fonte * 0.3}`} />
+          <text x={c.x} y={-c.y + c.r + fonte * 1.1} fontSize={fonte} fill="#9a3412" textAnchor="middle">
+            {c.rotulo}
+          </text>
+        </g>
+      ))}
+      {(Object.entries(caixas) as [NomeElemento, [number, number, number, number]][]).filter(([nome]) => nome !== 'furo').map(([nome, [x0, y0, x1, y1]]) => (
         <g key={nome}>
           {/* O SVG tem Y para baixo: invertemos o Y para a vista bater com a peça. */}
           <rect

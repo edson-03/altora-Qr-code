@@ -10,6 +10,7 @@ import { gerarPlacaEditorNoWorker } from '../geometria/cliente.ts'
 import { avisosDeCor, pesoPLA } from '../geometria/cores.ts'
 import {
   CONFIG_PADRAO,
+  SUPORTE,
   validarConfig,
   type ConfigPlaca,
   type ElementoTexto,
@@ -53,7 +54,7 @@ export function TelaPlacas() {
   const erros = validarConfig(config)
 
   const mudar = (patch: Partial<ConfigPlaca>) => setConfig((c) => ({ ...c, ...patch }))
-  const mudarElem = <K extends 'titulo' | 'subtitulo' | 'qr' | 'icone'>(nome: K, patch: Partial<ConfigPlaca[K]>) =>
+  const mudarElem = <K extends 'titulo' | 'subtitulo' | 'qr' | 'icone' | 'furo' | 'nfc' | 'suporte'>(nome: K, patch: Partial<ConfigPlaca[K]>) =>
     setConfig((c) => ({ ...c, [nome]: { ...c[nome], ...patch } }))
 
   // Gera a peça no worker cerca de meio segundo depois da última alteração.
@@ -84,12 +85,18 @@ export function TelaPlacas() {
   }, [config, matriz, iconeOk])
 
   const partesPrevia = useMemo(
-    () => (placa ? placa.partes.map((p) => ({ malha: p.malha, cor: config.cores[p.indiceCor] })) : []),
+    () =>
+      placa
+        ? [
+            ...placa.partes.map((p) => ({ malha: p.malha, cor: config.cores[p.indiceCor] })),
+            ...(placa.suporte ? [{ malha: placa.suporte.malha, cor: config.cores[0] }] : []),
+          ]
+        : [],
     [placa, config.cores],
   )
 
   const avisos: string[] = []
-  if (placa) avisos.push(...avisosLayout(config.formato, placa.caixas, mesa))
+  if (placa) avisos.push(...avisosLayout(config.formato, placa.caixas, mesa, config.suporte.ativo))
   if (config.qr.ativo) avisos.push(...avisosDeCor(config.cores[0], config.cores[config.qr.cor]))
   for (const nome of ['titulo', 'subtitulo'] as const) {
     const t = config[nome]
@@ -199,10 +206,42 @@ export function TelaPlacas() {
               <EscolhaCor cores={config.cores} valor={config.icone.cor} mudar={(cor) => mudarElem('icone', { cor })} />
             </div>
           </Bloco>
+
+          <Bloco titulo="Furo">
+            <Ativo valor={config.furo.ativo} mudar={(ativo) => mudarElem('furo', { ativo })} rotulo="Fazer furo para pendurar" />
+            <Posicao elem={config.furo} mudar={(p) => mudarElem('furo', p)} />
+            <CampoNumero rotulo="Diâmetro (mm)" valor={config.furo.diametro} mudar={(diametro) => mudarElem('furo', { diametro })} />
+          </Bloco>
+
+          <Bloco titulo="Base de mesa">
+            <Ativo valor={config.suporte.ativo} mudar={(ativo) => mudarElem('suporte', { ativo })} rotulo="Gerar base de mesa (peça separada)" />
+            <p className="text-sm text-slate-600">
+              Bloco com rasgo inclinado {SUPORTE.inclinacao}° onde a placa encaixa em pé. O rasgo tem a espessura da base mais{' '}
+              {fmt(SUPORTE.folga, 1)} mm de folga e {SUPORTE.rasgo} mm de fundo. Sai no mesmo 3MF, ao lado da placa, na cor 1.
+            </p>
+          </Bloco>
+
+          <Bloco titulo="NFC">
+            <Ativo valor={config.nfc.ativo} mudar={(ativo) => mudarElem('nfc', { ativo })} rotulo="Cavidade interna para chip NFC" />
+            <div className="grid grid-cols-2 gap-3">
+              <CampoNumero rotulo="Diâmetro do chip (mm)" valor={config.nfc.diametro} mudar={(diametro) => mudarElem('nfc', { diametro })} />
+              <CampoNumero rotulo="Folga no diâmetro (mm)" valor={config.nfc.folga} mudar={(folga) => mudarElem('nfc', { folga })} />
+              <CampoNumero rotulo="Espessura do chip (mm)" valor={config.nfc.espessura} mudar={(espessura) => mudarElem('nfc', { espessura })} />
+              <CampoNumero rotulo="Altura da camada (mm)" valor={config.nfc.camada} mudar={(camada) => mudarElem('nfc', { camada })} />
+            </div>
+            <Posicao elem={config.nfc} mudar={(p) => mudarElem('nfc', p)} />
+          </Bloco>
         </div>
 
         <div className="space-y-4">
-          <VistaCima formato={config.formato} caixas={placa?.caixas ?? {}} />
+          <VistaCima
+            formato={config.formato}
+            caixas={placa?.caixas ?? {}}
+            circulos={[
+              ...(config.furo.ativo ? [{ x: config.furo.x, y: config.furo.y, r: config.furo.diametro / 2, rotulo: 'Furo' }] : []),
+              ...(placa?.nfc ? [{ x: config.nfc.x, y: config.nfc.y, r: placa.nfc.diametroCavidade / 2, rotulo: 'NFC (interno)' }] : []),
+            ]}
+          />
           {placa ? (
             <Previa3D partes={partesPrevia} />
           ) : (
@@ -226,9 +265,29 @@ export function TelaPlacas() {
                 {gerando && ' (atualizando…)'}
               </p>
               <p>
-                Peso estimado em PLA: <strong>{fmt(pesoPLA(placa.volume), 1)} g</strong> (
-                {placa.partes.map((p) => `${p.nome}: ${fmt(pesoPLA(p.volume), 1)} g`).join(' · ')})
+                Peso estimado em PLA: <strong>{fmt(pesoPLA(placa.volume + (placa.suporte?.volume ?? 0)), 1)} g</strong> (
+                {[
+                  ...placa.partes.map((p) => `${p.nome}: ${fmt(pesoPLA(p.volume), 1)} g`),
+                  ...(placa.suporte ? [`Base de mesa: ${fmt(pesoPLA(placa.suporte.volume), 1)} g`] : []),
+                ].join(' · ')}
+                )
               </p>
+              {placa.nfc && (
+                <div className="rounded-md bg-blue-50 p-3 text-blue-950">
+                  <p>
+                    <strong>Pausa para o NFC:</strong> pausar depois da camada que termina em{' '}
+                    <strong>{fmt(placa.nfc.z1)} mm</strong> (camada nº {placa.nfc.camadaPausa}, com camadas de {fmt(config.nfc.camada)} mm).
+                    Coloque o chip na cavidade e continue.
+                  </p>
+                  <p className="mt-1">
+                    Cavidade: {fmt(placa.nfc.diametroCavidade)} mm de diâmetro, de {fmt(placa.nfc.z0)} a {fmt(placa.nfc.z1)} mm de altura.
+                  </p>
+                  <p className="mt-1 text-xs">
+                    A conta supõe a primeira camada com a mesma altura das outras. Se no fatiador ela for diferente, confira a altura da
+                    pausa lá.
+                  </p>
+                </div>
+              )}
               {placa.moduloQR && corSemaforo && (
                 <p>
                   Módulo do QR: <strong>{fmt(placa.moduloQR)} mm</strong> — {textoSemaforo[corSemaforo]}.
@@ -243,10 +302,12 @@ export function TelaPlacas() {
             onClick={() =>
               placa &&
               baixarArquivo(
-                arquivo3MF(
-                  'Placa',
-                  placa.partes.map((p) => ({ nome: p.nome, cor: config.cores[p.indiceCor], malha: p.malha })),
-                ),
+                arquivo3MF([
+                  { nome: 'Placa', partes: placa.partes.map((p) => ({ nome: p.nome, cor: config.cores[p.indiceCor], malha: p.malha })) },
+                  ...(placa.suporte
+                    ? [{ nome: 'Base de mesa', partes: [{ nome: 'Base de mesa', cor: config.cores[0], malha: placa.suporte.malha }] }]
+                    : []),
+                ]),
                 `placa-${fmt(placa.medidas.largura, 0)}x${fmt(placa.medidas.altura, 0)}mm.3mf`,
                 'model/3mf',
               )
@@ -270,11 +331,11 @@ function Bloco({ titulo, aberto, children }: { titulo: string; aberto?: boolean;
   )
 }
 
-function Ativo({ valor, mudar }: { valor: boolean; mudar: (v: boolean) => void }) {
+function Ativo({ valor, mudar, rotulo = 'Mostrar na placa' }: { valor: boolean; mudar: (v: boolean) => void; rotulo?: string }) {
   return (
     <label className="flex items-center gap-2">
       <input type="checkbox" checked={valor} onChange={(e) => mudar(e.target.checked)} />
-      <span className="text-sm font-medium">Mostrar na placa</span>
+      <span className="text-sm font-medium">{rotulo}</span>
     </label>
   )
 }

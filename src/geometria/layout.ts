@@ -1,24 +1,16 @@
-import { dimensoes, NOMES_ELEMENTOS, type Formato, type NomeElemento } from './editor.ts'
+import { dentroDoFormato, dimensoes, NOMES_ELEMENTOS, SUPORTE, comprimentoSuporte, type Formato, type NomeElemento } from './editor.ts'
 
 /** Caixa de um elemento em mm, a partir do centro da placa: [x0, y0, x1, y1]. */
 export type Caixa = [number, number, number, number]
 export type Caixas = Partial<Record<NomeElemento, Caixa>>
 export type Mesa = { largura: number; profundidade: number }
 
-/** Ponto dentro do formato (retângulo de cantos arredondados ou círculo), centrado na origem. */
-export function dentroDoFormato(f: Formato, x: number, y: number): boolean {
-  const { largura, altura } = dimensoes(f)
-  if (f.tipo === 'circulo') return x * x + y * y <= (largura / 2) ** 2 + 1e-9
-  if (Math.abs(x) > largura / 2 + 1e-9 || Math.abs(y) > altura / 2 + 1e-9) return false
-  const dx = Math.max(Math.abs(x) - (largura / 2 - f.raio), 0)
-  const dy = Math.max(Math.abs(y) - (altura / 2 - f.raio), 0)
-  return dx * dx + dy * dy <= f.raio * f.raio + 1e-9
-}
+const fmt = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',')
 
 const sobrepoem = (a: Caixa, b: Caixa) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 
 /** Avisos de elementos sobrepostos, fora da placa e peça maior que a mesa. */
-export function avisosLayout(formato: Formato, caixas: Caixas, mesa: Mesa): string[] {
+export function avisosLayout(formato: Formato, caixas: Caixas, mesa: Mesa, comSuporte = false): string[] {
   const avisos: string[] = []
   const lista = Object.entries(caixas) as [NomeElemento, Caixa][]
 
@@ -43,10 +35,23 @@ export function avisosLayout(formato: Formato, caixas: Caixas, mesa: Mesa): stri
     }
   }
   const { largura, altura } = dimensoes(formato)
+  if (comSuporte) {
+    const limite = -altura / 2 + SUPORTE.rasgo
+    const presos = lista.filter(([nome, c]) => nome !== 'furo' && c[1] < limite).map(([nome]) => NOMES_ELEMENTOS[nome])
+    if (presos.length) {
+      avisos.push(
+        `${presos.join(', ')} fica(m) nos ${SUPORTE.rasgo} mm de baixo da placa, que entram no rasgo da base de mesa. Suba esses elementos, senão a placa não encaixa.`,
+      )
+    }
+  }
+  // Com a base de mesa, a pegada é a placa + espaço + base de mesa, lado a lado.
+  const pegadaL = comSuporte ? largura + SUPORTE.espaco + comprimentoSuporte(largura) : largura
+  const pegadaP = comSuporte ? Math.max(altura, SUPORTE.profundidade) : altura
   const cabe = (w: number, h: number) => w <= mesa.largura && h <= mesa.profundidade
-  if (!cabe(largura, altura) && !cabe(altura, largura)) {
+  if (!cabe(pegadaL, pegadaP) && !cabe(pegadaP, pegadaL)) {
+    const oque = comSuporte ? 'A placa com a base de mesa' : 'A placa'
     avisos.push(
-      `A placa (${largura} × ${altura} mm) não cabe na mesa de ${mesa.largura} × ${mesa.profundidade} mm. Diminua a placa ou ajuste a mesa em Configurações.`,
+      `${oque} (${fmt(pegadaL)} × ${fmt(pegadaP)} mm) não cabe na mesa de ${mesa.largura} × ${mesa.profundidade} mm. Diminua a placa ou ajuste a mesa em Configurações.`,
     )
   }
   return avisos

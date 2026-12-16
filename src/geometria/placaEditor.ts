@@ -1,7 +1,17 @@
 import type { CrossSection, Manifold, ManifoldToplevel } from 'manifold-3d'
 import type { Font } from 'opentype.js'
 import type { MatrizQR } from '../qr/matriz.ts'
-import { dimensoes, validarConfig, type ConfigPlaca, type IndiceCor, type NomeElemento } from './editor.ts'
+import {
+  calcularNfc,
+  comprimentoSuporte,
+  dimensoes,
+  SUPORTE,
+  validarConfig,
+  type CalculoNfc,
+  type ConfigPlaca,
+  type IndiceCor,
+  type NomeElemento,
+} from './editor.ts'
 import { caixaDe, type Caixas } from './layout.ts'
 import { paraMalha, poligonosQR, type Malha } from './placa.ts'
 import { contornosTexto, type Ponto } from './texto.ts'
@@ -18,9 +28,13 @@ export type PlacaEditor = {
   medidas: { largura: number; altura: number; espessuraTotal: number }
   volume: number
   moduloQR: number | null
+  /** Base de mesa, já posicionada ao lado da placa. */
+  suporte: { malha: Malha; volume: number } | null
+  nfc: CalculoNfc | null
 }
 
 const SEGMENTOS_CIRCULO = 96
+const SEGMENTOS_FURO = 48
 
 export function gerarPlacaEditor(
   wasm: ManifoldToplevel,
@@ -69,6 +83,11 @@ export function gerarPlacaEditor(
     incluir('icone', c.icone.cor, icone.contornos.map((ct) => ct.map(([px, py]) => [px * s + x - l / 2, py * s + y - h / 2] as Ponto)))
   }
 
+  if (c.furo.ativo) {
+    const r = c.furo.diametro / 2
+    caixas.furo = [c.furo.x - r, c.furo.y - r, c.furo.x + r, c.furo.y + r]
+  }
+
   const lixo: (Manifold | CrossSection)[] = []
   const g = <T extends Manifold | CrossSection>(o: T) => (lixo.push(o), o)
   try {
@@ -80,16 +99,32 @@ export function gerarPlacaEditor(
       contorno = g(miolo.offset(f.raio, 'Round', 2, SEGMENTOS_CIRCULO))
     } else contorno = g(wasm.CrossSection.square([largura, altura], true))
 
+    // Furo: atravessa a base e qualquer relevo no caminho.
+    const furo = c.furo.ativo
+      ? g(g(wasm.Manifold.cylinder(c.espessura + c.relevo + 2, c.furo.diametro / 2, c.furo.diametro / 2, SEGMENTOS_FURO)).translate([c.furo.x, c.furo.y, -1]))
+      : null
+
     // Os elementos são cortados no contorno da placa, para nada ficar no ar.
     const relevos: (Manifold | null)[] = porCor.map((polys) => {
       if (!polys.length) return null
       const secao = g(g(new wasm.CrossSection(polys)).intersect(contorno))
       if (secao.isEmpty()) return null
-      return g(g(secao.extrude(c.relevo)).translate([0, 0, c.espessura]))
+      let relevo = g(g(secao.extrude(c.relevo)).translate([0, 0, c.espessura]))
+      if (furo) relevo = g(relevo.subtract(furo))
+      return relevo.isEmpty() ? null : relevo
     })
 
     let base = g(contorno.extrude(c.espessura))
     if (relevos[0]) base = g(base.add(relevos[0]))
+    if (furo) base = g(base.subtract(furo))
+
+    // Cavidade do NFC: cilindro fechado dentro da base, alinhado às camadas.
+    const nfc = c.nfc.ativo ? calcularNfc(c.nfc) : null
+    if (nfc) {
+      const r = nfc.diametroCavidade / 2
+      const cavidade = g(g(wasm.Manifold.cylinder(nfc.profundidade, r, r, SEGMENTOS_CIRCULO)).translate([c.nfc.x, c.nfc.y, nfc.z0]))
+      base = g(base.subtract(cavidade))
+    }
 
     const centro: [number, number, number] = [largura / 2, altura / 2, 0]
     const partes: ParteCor[] = []
@@ -101,6 +136,13 @@ export function gerarPlacaEditor(
     adicionar(base, 0)
     relevos.forEach((r, i) => i > 0 && r && adicionar(r, i as IndiceCor))
 
+    let suporte: PlacaEditor['suporte'] = null
+    if (c.suporte.ativo) {
+      const s = g(g(baseDeMesa(wasm, largura, c.espessura, g)).translate([largura + SUPORTE.espaco, 0, 0]))
+      if (s.status() !== 'NoError') throw new Error(`Falha na base de mesa: ${s.status()}`)
+      suporte = { malha: paraMalha(s), volume: s.volume() }
+    }
+
     const temRelevo = relevos.some(Boolean)
     return {
       partes,
@@ -108,8 +150,33 @@ export function gerarPlacaEditor(
       medidas: { largura, altura, espessuraTotal: c.espessura + (temRelevo ? c.relevo : 0) },
       volume: partes.reduce((s, p) => s + p.volume, 0),
       moduloQR,
+      suporte,
+      nfc,
     }
   } finally {
     lixo.forEach((o) => o.delete())
   }
+}
+
+/** Largura do rasgo da base de mesa: espessura da base mais a folga. */
+export const larguraRasgo = (espessura: number) => espessura + SUPORTE.folga
+
+/**
+ * Bloco com um rasgo inclinado para trás, onde a placa encaixa em pé.
+ * Canto em (0, 0, 0); a frente da peça fica em Y = 0.
+ */
+function baseDeMesa(
+  wasm: ManifoldToplevel,
+  larguraPlaca: number,
+  espessura: number,
+  g: <T extends Manifold | CrossSection>(o: T) => T,
+): Manifold {
+  const { profundidade, altura, rasgo, inclinacao } = SUPORTE
+  const comprimento = comprimentoSuporte(larguraPlaca)
+  const s = larguraRasgo(espessura)
+  const bloco = g(wasm.Manifold.cube([comprimento, profundidade, altura]))
+  // Caixa do rasgo com o fundo centrado na origem; girar -10° em X inclina o topo para trás (+Y).
+  const caixaRasgo = g(g(wasm.Manifold.cube([comprimento + 2, s, rasgo + altura])).translate([-1, -s / 2, 0]))
+  const inclinada = g(g(caixaRasgo.rotate([-inclinacao, 0, 0])).translate([0, profundidade * 0.45, altura - rasgo]))
+  return bloco.subtract(inclinada)
 }

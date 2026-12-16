@@ -4,9 +4,9 @@ import Module, { type ManifoldToplevel } from 'manifold-3d'
 import { parse, type Font } from 'opentype.js'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { gerarMatriz } from '../qr/matriz.ts'
-import { CONFIG_PADRAO, validarConfig, type ConfigPlaca } from './editor.ts'
+import { calcularNfc, CONFIG_PADRAO, comprimentoSuporte, SUPORTE, validarConfig, type ConfigPlaca } from './editor.ts'
 import { caixa, malhaFechada } from './malhaTeste.ts'
-import { gerarPlacaEditor, type IconeContornos } from './placaEditor.ts'
+import { gerarPlacaEditor, larguraRasgo, type IconeContornos } from './placaEditor.ts'
 
 let wasm: ManifoldToplevel
 let fonte: Font
@@ -128,5 +128,81 @@ describe('validação', () => {
     expect(erros).toHaveLength(2)
     expect(erros[0]).toMatch(/Raio do canto: use um valor de 0 a 40/)
     expect(() => gerarPlacaEditor(wasm, { ...CONFIG_PADRAO, espessura: 0.1 }, null, null, null)).toThrow(/Espessura/)
+  })
+})
+
+// Área da placa padrão (80 × 110, canto de 5 mm).
+const AREA_PLACA = 80 * 110 - (4 - Math.PI) * 25
+
+describe('furo', () => {
+  test('atravessa a base: volume cai o do cilindro e a malha continua fechada', () => {
+    const config: ConfigPlaca = { ...semElementos, furo: { ativo: true, diametro: 5, x: 0, y: 48 } }
+    const p = gerarPlacaEditor(wasm, config, null, null, null)
+    const cilindro = Math.PI * 2.5 * 2.5 * 2
+    expect(Math.abs(p.volume - (AREA_PLACA * 2 - cilindro)) / cilindro).toBeLessThan(0.01)
+    expect(malhaFechada(p.partes[0].malha)).toBe(true)
+    expect(p.caixas.furo).toEqual([-2.5, 45.5, 2.5, 50.5])
+  })
+
+  test('também corta o relevo que estiver no caminho', () => {
+    const config: ConfigPlaca = { ...semElementos, icone: { ...CONFIG_PADRAO.icone, ativo: true, x: 0, y: 0, largura: 20 }, furo: { ativo: true, diametro: 4, x: -6, y: -6 } }
+    const p = gerarPlacaEditor(wasm, config, null, null, iconeQuadrado)
+    const relevo = (400 - 64) * 0.6 - Math.PI * 2 * 2 * 0.6
+    expect(Math.abs(p.partes[1].volume - relevo) / relevo).toBeLessThan(0.01)
+    for (const parte of p.partes) expect(malhaFechada(parte.malha)).toBe(true)
+  })
+})
+
+describe('NFC', () => {
+  test('alturas alinhadas às camadas e número da camada da pausa', () => {
+    expect(calcularNfc(CONFIG_PADRAO.nfc)).toEqual({ diametroCavidade: 25.6, z0: 0.6, z1: 1.6, profundidade: 1, baseMinima: 2.2, camadaPausa: 8 })
+    const fina = calcularNfc({ ...CONFIG_PADRAO.nfc, camada: 0.12 })
+    expect(fina).toMatchObject({ z0: 0.36, profundidade: 1.08, z1: 1.44, baseMinima: 1.8, camadaPausa: 12 })
+    expect(calcularNfc({ ...CONFIG_PADRAO.nfc, espessura: 0.5 })).toMatchObject({ profundidade: 0.6, z1: 1.2, camadaPausa: 6 })
+  })
+
+  test('cavidade fechada dentro da base: volume cai o do cilindro e topo e fundo ficam inteiros', () => {
+    const config: ConfigPlaca = { ...semElementos, espessura: 3, nfc: { ...CONFIG_PADRAO.nfc, ativo: true } }
+    const p = gerarPlacaEditor(wasm, config, null, null, null)
+    const cilindro = Math.PI * 12.8 * 12.8 * 1
+    expect(Math.abs(p.volume - (AREA_PLACA * 3 - cilindro)) / cilindro).toBeLessThan(0.005)
+    expect(malhaFechada(p.partes[0].malha)).toBe(true)
+    expect(p.nfc?.camadaPausa).toBe(8)
+
+    // Vértices da cavidade só nas alturas 0,6 e 1,6 mm; nada abre para o fundo ou o topo.
+    const { vertices } = p.partes[0].malha
+    const alturas = new Set<number>()
+    for (let i = 2; i < vertices.length; i += 3) alturas.add(Math.round(vertices[i] * 1000) / 1000)
+    expect([...alturas].sort((a, b) => a - b)).toEqual([0, 0.6, 1.6, 3])
+  })
+
+  test('recusa cavidade que atravessaria a peça', () => {
+    const nfc = { ...CONFIG_PADRAO.nfc, ativo: true }
+    expect(validarConfig({ ...semElementos, espessura: 2, nfc })).toEqual([expect.stringMatching(/pelo menos 2,2 mm/)])
+    expect(validarConfig({ ...semElementos, espessura: 3, nfc: { ...nfc, x: 30 } })).toEqual([expect.stringMatching(/borda/)])
+    expect(
+      validarConfig({ ...semElementos, espessura: 3, nfc, furo: { ativo: true, diametro: 5, x: 0, y: 14 } }),
+    ).toEqual([expect.stringMatching(/furo encosta/)])
+    expect(validarConfig({ ...semElementos, espessura: 3, nfc, furo: { ativo: true, diametro: 5, x: 0, y: 48 } })).toEqual([])
+    expect(() => gerarPlacaEditor(wasm, { ...semElementos, nfc }, null, null, null)).toThrow(/NFC/)
+  })
+})
+
+describe('base de mesa', () => {
+  test('peça separada, fechada, ao lado da placa e com o rasgo da largura certa', () => {
+    const p = gerarPlacaEditor(wasm, { ...semElementos, suporte: { ativo: true } }, null, null, null)
+    expect(p.suporte).not.toBeNull()
+    const s = p.suporte!
+    expect(malhaFechada(s.malha)).toBe(true)
+    const L = comprimentoSuporte(80)
+    const { min, max } = caixa(s.malha)
+    expect(min[0]).toBeCloseTo(80 + SUPORTE.espaco, 3)
+    expect(max[0]).toBeCloseTo(80 + SUPORTE.espaco + L, 3)
+    expect(max[1]).toBeCloseTo(SUPORTE.profundidade, 3)
+    expect(max[2]).toBeCloseTo(SUPORTE.altura, 3)
+    expect(larguraRasgo(2)).toBeCloseTo(2.4, 9)
+    // Rasgo inclinado: área do corte = largura × fundo / cos(10°).
+    const corte = L * 2.4 * (SUPORTE.rasgo / Math.cos((SUPORTE.inclinacao * Math.PI) / 180))
+    expect(s.volume).toBeCloseTo(L * SUPORTE.profundidade * SUPORTE.altura - corte, 2)
   })
 })

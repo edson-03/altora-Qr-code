@@ -21,55 +21,64 @@ const escapar = (t: string) =>
 
 const num = (n: number) => String(Number(n.toFixed(5)))
 
+export type ObjetoTresMF = { nome: string; partes: ParteTresMF[] }
+
 /**
- * Monta o XML do modelo: um objeto de malha por parte e um objeto que junta todas como componentes,
- * para o fatiador abrir como um objeto só com várias partes.
+ * Monta o XML do modelo. Cada objeto vira um objeto composto das suas partes (uma malha por parte),
+ * para o fatiador abrir como um objeto só com várias partes. Cada objeto tem o seu item de impressão.
  */
-export function modeloXML(nomeObjeto: string, partes: ParteTresMF[]): string {
+export function modeloXML(objetos: ObjetoTresMF[]): string {
+  const todasPartes = objetos.flatMap((o) => o.partes)
   const linhas: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<model unit="millimeter" xml:lang="pt-BR" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">',
-    `  <metadata name="Title">${escapar(nomeObjeto)}</metadata>`,
+    `  <metadata name="Title">${escapar(objetos.map((o) => o.nome).join(' + '))}</metadata>`,
     '  <resources>',
     '    <basematerials id="1">',
-    ...partes.map((p) => `      <base name="${escapar(p.nome)}" displaycolor="${p.cor.toUpperCase()}FF"/>`),
+    ...todasPartes.map((p) => `      <base name="${escapar(p.nome)}" displaycolor="${p.cor.toUpperCase()}FF"/>`),
     '    </basematerials>',
   ]
-  partes.forEach((p, i) => {
-    const { vertices, triangulos } = p.malha
-    linhas.push(`    <object id="${i + 2}" type="model" name="${escapar(p.nome)}" pid="1" pindex="${i}">`, '      <mesh>', '        <vertices>')
-    for (let v = 0; v < vertices.length; v += 3) {
-      linhas.push(`          <vertex x="${num(vertices[v])}" y="${num(vertices[v + 1])}" z="${num(vertices[v + 2])}"/>`)
+  let id = 2
+  let indiceMaterial = 0
+  const itens: number[] = []
+  for (const objeto of objetos) {
+    const ids: number[] = []
+    for (const p of objeto.partes) {
+      const { vertices, triangulos } = p.malha
+      ids.push(id)
+      linhas.push(
+        `    <object id="${id++}" type="model" name="${escapar(p.nome)}" pid="1" pindex="${indiceMaterial++}">`,
+        '      <mesh>',
+        '        <vertices>',
+      )
+      for (let v = 0; v < vertices.length; v += 3) {
+        linhas.push(`          <vertex x="${num(vertices[v])}" y="${num(vertices[v + 1])}" z="${num(vertices[v + 2])}"/>`)
+      }
+      linhas.push('        </vertices>', '        <triangles>')
+      for (let t = 0; t < triangulos.length; t += 3) {
+        linhas.push(`          <triangle v1="${triangulos[t]}" v2="${triangulos[t + 1]}" v3="${triangulos[t + 2]}"/>`)
+      }
+      linhas.push('        </triangles>', '      </mesh>', '    </object>')
     }
-    linhas.push('        </vertices>', '        <triangles>')
-    for (let t = 0; t < triangulos.length; t += 3) {
-      linhas.push(`          <triangle v1="${triangulos[t]}" v2="${triangulos[t + 1]}" v3="${triangulos[t + 2]}"/>`)
-    }
-    linhas.push('        </triangles>', '      </mesh>', '    </object>')
-  })
-  const idJunto = partes.length + 2
-  linhas.push(
-    `    <object id="${idJunto}" type="model" name="${escapar(nomeObjeto)}">`,
-    '      <components>',
-    ...partes.map((_, i) => `        <component objectid="${i + 2}"/>`),
-    '      </components>',
-    '    </object>',
-    '  </resources>',
-    '  <build>',
-    `    <item objectid="${idJunto}"/>`,
-    '  </build>',
-    '</model>',
-    '',
-  )
+    itens.push(id)
+    linhas.push(
+      `    <object id="${id++}" type="model" name="${escapar(objeto.nome)}">`,
+      '      <components>',
+      ...ids.map((i) => `        <component objectid="${i}"/>`),
+      '      </components>',
+      '    </object>',
+    )
+  }
+  linhas.push('  </resources>', '  <build>', ...itens.map((i) => `    <item objectid="${i}"/>`), '  </build>', '</model>', '')
   return linhas.join('\n')
 }
 
 /** Arquivo 3MF (ZIP) pronto para salvar. */
-export function arquivo3MF(nomeObjeto: string, partes: ParteTresMF[]): Uint8Array<ArrayBuffer> {
+export function arquivo3MF(objetos: ObjetoTresMF[]): Uint8Array<ArrayBuffer> {
   // O fflate cria o ZIP num ArrayBuffer comum; o tipo dele só não diz isso.
   return zipSync({
     '[Content_Types].xml': strToU8(TIPOS),
     '_rels/.rels': strToU8(RELACOES),
-    '3D/3dmodel.model': strToU8(modeloXML(nomeObjeto, partes)),
+    '3D/3dmodel.model': strToU8(modeloXML(objetos)),
   }) as Uint8Array<ArrayBuffer>
 }

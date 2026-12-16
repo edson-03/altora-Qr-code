@@ -12,9 +12,14 @@ const tetraedro = (dz: number): Malha => ({
 const NS = 'http://schemas.microsoft.com/3dmanufacturing/core/2015/02'
 
 function abrir() {
-  const zip = arquivo3MF('Plaquinha <teste>', [
-    { nome: 'Base', cor: '#ffffff', malha: tetraedro(0) },
-    { nome: 'QR', cor: '#000000', malha: tetraedro(1.25) },
+  const zip = arquivo3MF([
+    {
+      nome: 'Plaquinha <teste>',
+      partes: [
+        { nome: 'Base', cor: '#ffffff', malha: tetraedro(0) },
+        { nome: 'QR', cor: '#000000', malha: tetraedro(1.25) },
+      ],
+    },
   ])
   return unzipSync(zip)
 }
@@ -69,4 +74,25 @@ test('XML do modelo: unidade, partes nomeadas, malhas, componentes e build', () 
   const itens = [...doc.getElementsByTagName('item')]
   expect(itens).toHaveLength(1)
   expect(itens[0].getAttribute('objectid')).toBe(objetos[2].getAttribute('id'))
+})
+
+test('vários objetos: cada um com as suas partes e o seu item de impressão', () => {
+  const zip = arquivo3MF([
+    { nome: 'Placa', partes: [{ nome: 'Cor 1 (base)', cor: '#ffffff', malha: tetraedro(0) }, { nome: 'Cor 2', cor: '#000000', malha: tetraedro(2) }] },
+    { nome: 'Base de mesa', partes: [{ nome: 'Base de mesa', cor: '#ffffff', malha: tetraedro(0) }] },
+  ])
+  const doc = new DOMParser().parseFromString(strFromU8(unzipSync(zip)['3D/3dmodel.model']), 'application/xml')
+  const objetos = [...doc.getElementsByTagName('object')]
+  const porNome = Object.fromEntries(objetos.map((o) => [o.getAttribute('name'), o]))
+  expect(objetos.map((o) => o.getAttribute('name'))).toEqual(['Cor 1 (base)', 'Cor 2', 'Placa', 'Base de mesa', 'Base de mesa'])
+  expect(new Set(objetos.map((o) => o.getAttribute('id'))).size).toBe(5)
+  expect(objetos.slice(0, 2).map((o) => o.getAttribute('pindex'))).toEqual(['0', '1'])
+  expect(objetos[3].getAttribute('pindex')).toBe('2')
+
+  const componentes = (o: Element) => [...o.getElementsByTagName('component')].map((c) => c.getAttribute('objectid'))
+  expect(componentes(porNome['Placa'])).toEqual([objetos[0].getAttribute('id'), objetos[1].getAttribute('id')])
+  expect(componentes(objetos[4])).toEqual([objetos[3].getAttribute('id')])
+
+  const itens = [...doc.getElementsByTagName('item')].map((i) => i.getAttribute('objectid'))
+  expect(itens).toEqual([objetos[2].getAttribute('id'), objetos[4].getAttribute('id')])
 })

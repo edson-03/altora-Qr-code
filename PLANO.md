@@ -190,7 +190,7 @@ na mesa da impressora definida em Configurações.
 
 **Pronto quando:**
 - [ ] O chip encaixa sem encostar no bico
-- [ ] A pausa mostrada confere com a do fatiador
+- [x] A pausa mostrada confere com a do fatiador
 - [ ] O celular lê o chip através do plástico
 
 Para gravar o chip, use um aplicativo de gravação NFC no celular.

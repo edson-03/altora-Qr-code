@@ -10,11 +10,13 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 | 1. Conteúdo do QR | concluída | `e66a147` |
 | 2. Plaquinha em STL | concluída | `1d3cefd` |
 | 3. 3MF em duas cores e prévia | concluída | `0015a1a` |
-| Marco: primeira peça impressa e lida | **pendente**: o usuário decidiu seguir sem imprimir; os padrões podem mudar depois | — |
-| 4A. Editor de placas: formas, elementos, cores, avisos | concluída | "Etapa 4A" no git log |
-| 4B. Furo, base de mesa, NFC e pausa | a fazer, depois da 4A | — |
+| Marco: primeira peça impressa e lida | **pendente**: o usuário ainda não tem impressora (vai comprar). Os padrões podem mudar depois do teste | — |
+| 4A. Editor de placas: formas, elementos, cores, avisos | concluída | `ed206e2` |
+| 4B. Furo, base de mesa, NFC e pausa | concluída; faltam os testes de impressão (encaixe do chip e leitura NFC através do plástico) | "Etapa 4B" no git log |
 
 `docs/engenharia-reversa-qrcodeon.md` ainda não está na pasta.
+
+**Quando a impressora chegar:** ajustar a mesa em Configurações, fazer o marco (plaquinhas A, B e C e leitura com dois celulares) e imprimir de verdade o que foi conferido só no fatiador nas Etapas 2 e 3. Na Etapa 4: imprimir o disco de teste da cavidade, ajustar a folga, conferir o encaixe do chip e a leitura NFC através do plástico, e marcar esses itens no PLANO.md. Ajustar os padrões de largura e relevo conforme o resultado.
 
 ## Decisões fora do PLANO.md
 
@@ -51,7 +53,15 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - Mesmo relevo para todos os elementos.
 - Ícone: SVG lido na tela com `SVGLoader` do three (precisa de DOMParser, que o worker não tem); os contornos vão prontos para o worker. Só preenchimentos; linhas só de contorno geram aviso.
 - Mesa da impressora em `localStorage` (padrão 220 × 220); a conferência aceita girar a placa 90°.
-- Padrões combinados para a 4B: furo de 5 mm, rasgo da base de mesa inclinado 10° com folga de 0,4 mm, chip de 25 mm com 0,6 mm de folga e 1 mm de espessura, 3 camadas de 0,20 mm acima e abaixo da cavidade.
+
+**Furo, base de mesa e NFC (4B)**
+- Furo: 5 mm (2 a 15), atravessa base e relevos. Entra nos avisos de sobreposição como elemento "Furo".
+- Base de mesa: bloco de 25 × 10 mm, comprimento 60% da placa (mínimo 30), rasgo de 6 mm inclinado 10° para trás, largura = espessura da base + 0,4 mm. Sai como segundo objeto no 3MF, 5 mm à direita da placa, na cor 1. Aviso se algum elemento estiver nos 6 mm de baixo da placa.
+- NFC: chip 25 mm + 0,6 mm de folga, 1 mm de espessura, camada 0,20. Fundo da cavidade em 3 camadas, profundidade arredondada para cima em camadas inteiras, teto de 3 camadas. Com os padrões: cavidade de 0,6 a 1,6 mm, base mínima 2,2 mm, pausa depois da camada nº 8.
+- Bloqueiam a geração (cavidade atravessaria a peça): base fina demais, cavidade a menos de 1,5 mm da borda, furo a menos de 1,5 mm da cavidade.
+- A conta da pausa supõe a primeira camada igual às outras; a tela avisa para conferir no fatiador.
+- `dentroDoFormato` mora em `editor.ts` (a validação do NFC precisa dele); `layout.ts` importa de lá.
+- `arquivo3MF` recebe uma lista de objetos, cada um com as suas partes e o seu item de impressão.
 
 ## Mapa do código
 
@@ -61,7 +71,7 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - `src/geometria/placa.ts`: base + relevo com manifold-3d, unidos em uma peça.
 - `src/geometria/worker.ts` e `cliente.ts`: geração no Web Worker.
 - `src/geometria/cores.ts`: contraste, avisos de cor e peso em PLA.
-- `src/geometria/editor.ts`: tipos, padrões e validação da placa do editor. `layout.ts`: avisos de sobreposição, fora da placa e mesa. `svg.ts`: leitura do ícone. `placaEditor.ts`: geometria do editor, uma parte por cor. `malhaTeste.ts`: funções de teste (malha fechada, caixa).
+- `src/geometria/editor.ts`: tipos, padrões e validação da placa do editor. `layout.ts`: avisos de sobreposição, fora da placa e mesa. `svg.ts`: leitura do ícone. `placaEditor.ts`: geometria do editor, uma parte por cor, furo, cavidade NFC e base de mesa. `malhaTeste.ts`: funções de teste (malha fechada, caixa).
 - `src/dados/configuracoes.ts`: tamanho da mesa no `localStorage`.
 - `src/exportar/stl.ts`: STL binário. `src/exportar/tresmf.ts`: 3MF com fflate.
 - `src/componentes/useConteudoQR.ts` e `CamposQR.tsx`: formulário do QR, usado em Criar e Placas. `CampoNumero.tsx`: campo de mm com vírgula. `VistaCima.tsx`: vista 2D com as caixas.
