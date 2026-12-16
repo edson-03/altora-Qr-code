@@ -1,0 +1,12 @@
+{
+  "name": "redirecionador",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "banco:local": "wrangler d1 execute redirecionador --local --file=schema.sql",
+    "test": "vitest run",
+    "tipos": "tsc --noEmit"
+  }
+}

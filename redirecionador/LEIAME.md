@@ -1,0 +1,52 @@
+# Redirecionador do QR dinâmico
+
+Serviço pequeno (Cloudflare Worker + banco D1) que transforma um link curto em outro endereço.
+O link curto vai gravado na peça; o destino você troca depois na tela "QR dinâmico" do aplicativo.
+
+- `GET /q/<código>`: leva ao destino (302, sem cache) e soma uma leitura no dia. Nada do visitante é guardado.
+- Código que não existe: página 404. Código desligado: página "QR desativado".
+- `/api/...`: administração. Só funciona com o token.
+
+## Rodar no seu computador
+
+Dentro desta pasta (`redirecionador`), uma vez só:
+
+```powershell
+npm install
+npm run banco:local
+```
+
+Crie o arquivo `.dev.vars` nesta pasta com o token que você quiser (ele não vai para o Git):
+
+```
+TOKEN_ADMIN=troque-por-um-texto-longo-e-aleatorio
+```
+
+Depois, sempre que for usar:
+
+```powershell
+npm run dev
+```
+
+O serviço fica em `http://localhost:8787`. No aplicativo (`npm run dev` na pasta principal), abra
+"QR dinâmico", use esse endereço e o mesmo token.
+
+Para testar a troca: crie um código, abra o link curto no navegador, troque o destino na tela e abra o
+link curto de novo.
+
+Testes: `npm test`.
+
+## Publicar (só quando decidir)
+
+Precisa de uma conta na Cloudflare. Nada disso foi feito ainda.
+
+1. `npx wrangler login`
+2. `npx wrangler d1 create redirecionador` e copie o `database_id` mostrado para o `wrangler.jsonc`.
+3. `npx wrangler d1 execute redirecionador --remote --file=schema.sql`
+4. `npx wrangler secret put TOKEN_ADMIN` (digite um token longo; não use o do computador).
+5. Em `wrangler.jsonc`, troque `ORIGENS` pelo endereço onde o aplicativo roda.
+6. `npx wrangler deploy`
+7. Se for usar domínio próprio, ligue o domínio ao Worker no painel da Cloudflare.
+
+Atenção: o endereço do serviço fica gravado nas peças. Se ele mudar ou sair do ar, todas as placas
+com QR dinâmico param de funcionar. Confira os limites gratuitos atuais da Cloudflare antes de publicar.

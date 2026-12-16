@@ -4,9 +4,9 @@ import App from './App.tsx'
 
 afterEach(cleanup)
 
-test('mostra o menu com as cinco telas', () => {
+test('mostra o menu com as seis telas', () => {
   render(<App />)
-  for (const nome of ['Criar', 'Placas', 'Chaveiros', 'Projetos', 'Configurações']) {
+  for (const nome of ['Criar', 'Placas', 'Chaveiros', 'Projetos', 'QR dinâmico', 'Configurações']) {
     expect(screen.getByRole('button', { name: nome })).toBeTruthy()
   }
 })

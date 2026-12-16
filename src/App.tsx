@@ -3,11 +3,12 @@ import type { Projeto } from './dados/projetos.ts'
 import { TelaChaveiros } from './telas/TelaChaveiros.tsx'
 import { TelaConfiguracoes } from './telas/TelaConfiguracoes.tsx'
 import { TelaCriar } from './telas/TelaCriar.tsx'
+import { TelaDinamico } from './telas/TelaDinamico.tsx'
 import { TelaPlacas } from './telas/TelaPlacas.tsx'
 import { TelaProjetos } from './telas/TelaProjetos.tsx'
 import { TelaVazia } from './telas/TelaVazia.tsx'
 
-const telas = ['Criar', 'Placas', 'Chaveiros', 'Projetos', 'Configurações'] as const
+const telas = ['Criar', 'Placas', 'Chaveiros', 'Projetos', 'QR dinâmico', 'Configurações'] as const
 type Tela = (typeof telas)[number]
 
 export default function App() {
@@ -58,6 +59,8 @@ export default function App() {
           <TelaChaveiros key={sessao} projeto={projeto?.tipo === 'chaveiro' ? projeto : null} aoSalvar={setProjeto} />
         ) : atual === 'Projetos' ? (
           <TelaProjetos abrir={abrir} />
+        ) : atual === 'QR dinâmico' ? (
+          <TelaDinamico />
         ) : atual === 'Configurações' ? (
           <TelaConfiguracoes />
         ) : (

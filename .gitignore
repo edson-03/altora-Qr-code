@@ -25,3 +25,7 @@ dist-ssr
 
 .env
 .env.*
+
+# Redirecionador: segredos locais e banco local
+.dev.vars
+.wrangler
