@@ -12,7 +12,8 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 | 3. 3MF em duas cores e prévia | concluída | `0015a1a` |
 | Marco: primeira peça impressa e lida | **pendente**: o usuário ainda não tem impressora (vai comprar). Os padrões podem mudar depois do teste | — |
 | 4A. Editor de placas: formas, elementos, cores, avisos | concluída | `ed206e2` |
-| 4B. Furo, base de mesa, NFC e pausa | concluída; faltam os testes de impressão (encaixe do chip e leitura NFC através do plástico) | "Etapa 4B" no git log |
+| 4B. Furo, base de mesa, NFC e pausa | concluída; faltam os testes de impressão (encaixe do chip e leitura NFC através do plástico) | `ae2a219` |
+| 5. Projetos e produção | concluída | "Etapa 5" no git log |
 
 `docs/engenharia-reversa-qrcodeon.md` ainda não está na pasta.
 
@@ -24,6 +25,7 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - `opentype.js` + `@types/opentype.js`: transformam o texto em contornos para o relevo.
 - `@fontsource/roboto`: fonte Roboto Bold (`files/roboto-latin-700-normal.woff`), licença livre, com acentos.
 - `@testing-library/react` + `jsdom`: testes da interface.
+- `fake-indexeddb` (só testes): IndexedDB para o jsdom, para testar o dexie de verdade.
 
 **Conteúdo do QR**
 - Pix: o usuário escolhe o tipo da chave (CPF/CNPJ, telefone, e-mail, aleatória). Telefone vira `+55...`. Nome até 25 e cidade até 15 caracteres, sem acentos. Identificador `***`. Conferido com o exemplo do manual do Banco Central (CRC `1D3D`).
@@ -63,6 +65,14 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - `dentroDoFormato` mora em `editor.ts` (a validação do NFC precisa dele); `layout.ts` importa de lá.
 - `arquivo3MF` recebe uma lista de objetos, cada um com as suas partes e o seu item de impressão.
 
+**Projetos e backup (5)**
+- Projeto guarda nome, observação, tipo (`plaquinha` ou `placa`), etapa, datas e a configuração (conteúdo do QR + medidas/cores/elementos). Nada de arquivo 3D: ao abrir, a tela gera de novo.
+- Telas Criar e Placas recebem `projeto` e `aoSalvar`. O estado da plaquinha subiu para `TelaCriar` (`EstadoPlaquinha`, números como texto).
+- `App` guarda o projeto aberto e uma "sessão": abrir projeto ou clicar no menu recria a tela (e limpa o projeto aberto).
+- Ao abrir, `completarConfigPlaca`/`completarPlaquinha` preenchem campos que faltarem com os padrões.
+- Backup JSON: `app`, `versao: 1`, `exportadoEm`, `mesa`, `projetos`. Validação total antes de gravar; importação em transação. "Adicionar" não apaga nada; "Substituir tudo" pede confirmação e também restaura a mesa. Repetidos não são juntados.
+- Exportar avisa que o arquivo pode ter senhas de Wi-Fi e chaves Pix.
+
 ## Mapa do código
 
 - `src/qr/`: uma função pura por tipo (`link`, `whatsapp`, `instagram`, `google`, `pix`, `wifi`), `matriz.ts` (correção M, margem 4) e `catalogo.ts` (campos de cada tipo para o formulário).
@@ -73,9 +83,10 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - `src/geometria/cores.ts`: contraste, avisos de cor e peso em PLA.
 - `src/geometria/editor.ts`: tipos, padrões e validação da placa do editor. `layout.ts`: avisos de sobreposição, fora da placa e mesa. `svg.ts`: leitura do ícone. `placaEditor.ts`: geometria do editor, uma parte por cor, furo, cavidade NFC e base de mesa. `malhaTeste.ts`: funções de teste (malha fechada, caixa).
 - `src/dados/configuracoes.ts`: tamanho da mesa no `localStorage`.
+- `src/dados/projetos.ts`: tipos, banco dexie e operações dos projetos. `backup.ts`: montar, validar e importar backup.
 - `src/exportar/stl.ts`: STL binário. `src/exportar/tresmf.ts`: 3MF com fflate.
 - `src/componentes/useConteudoQR.ts` e `CamposQR.tsx`: formulário do QR, usado em Criar e Placas. `CampoNumero.tsx`: campo de mm com vírgula. `VistaCima.tsx`: vista 2D com as caixas.
-- `src/telas/TelaPlacas.tsx`: editor de placas. `TelaConfiguracoes.tsx`: mesa.
+- `src/telas/TelaPlacas.tsx`: editor de placas. `TelaConfiguracoes.tsx`: mesa. `TelaProjetos.tsx`: lista, busca, etapas e backup. `src/componentes/SalvarProjeto.tsx`: salvar, salvar alterações, salvar como novo.
 - `src/telas/TelaCriar.tsx`: formulário e QR. `src/componentes/Plaquinha.tsx`: controles, cores, avisos, peso e downloads. `src/componentes/Previa3D.tsx`: prévia com three e OrbitControls, desenhada só quando algo muda.
 
 ## Armadilhas já resolvidas

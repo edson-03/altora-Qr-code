@@ -213,8 +213,8 @@ validação. A importação não pode apagar dados sem confirmação.
 ```
 
 **Pronto quando:**
-- [ ] Os projetos continuam lá após fechar o navegador
-- [ ] O backup restaura tudo em outro navegador
+- [x] Os projetos continuam lá após fechar o navegador
+- [x] O backup restaura tudo em outro navegador
 
 ---
 

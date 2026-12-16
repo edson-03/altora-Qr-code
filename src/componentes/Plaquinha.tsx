@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import type { EstadoPlaquinha } from '../dados/projetos.ts'
 import { arquivo3MF } from '../exportar/tresmf.ts'
 import { stlBinario } from '../exportar/stl.ts'
 import { gerarPlacaNoWorker } from '../geometria/cliente.ts'
 import { avisosDeCor, pesoPLA } from '../geometria/cores.ts'
-import { lerNumero, PADRAO, semaforo, tamanhoModulo, validarParametros } from '../geometria/medidas.ts'
+import { lerNumero, semaforo, tamanhoModulo, validarParametros } from '../geometria/medidas.ts'
 import { LETRA_MINIMA, type Placa } from '../geometria/placa.ts'
 import type { MatrizQR } from '../qr/matriz.ts'
 import { Previa3D } from './Previa3D.tsx'
@@ -30,15 +31,19 @@ function baixarArquivo(dados: BlobPart, nome: string, tipo: string) {
   URL.revokeObjectURL(url)
 }
 
-export function Plaquinha({ matriz }: { matriz: MatrizQR | null }) {
-  const [campos, setCampos] = useState({
-    largura: fmt(PADRAO.largura, 0),
-    espessura: fmt(PADRAO.espessura, 0),
-    relevo: fmt(PADRAO.relevo, 1),
-    texto: '',
-  })
-  const [corBase, setCorBase] = useState('#ffffff')
-  const [corQR, setCorQR] = useState('#000000')
+/** Controles da plaquinha. O estado (medidas e cores) fica com a tela, para poder ser salvo. */
+export function Plaquinha({
+  matriz,
+  estado,
+  mudarEstado,
+}: {
+  matriz: MatrizQR | null
+  estado: EstadoPlaquinha
+  mudarEstado: Dispatch<SetStateAction<EstadoPlaquinha>>
+}) {
+  const { campos, corBase, corQR } = estado
+  const setCorBase = (cor: string) => mudarEstado((e) => ({ ...e, corBase: cor }))
+  const setCorQR = (cor: string) => mudarEstado((e) => ({ ...e, corQR: cor }))
   const [placa, setPlaca] = useState<Placa | null>(null)
   const [gerando, setGerando] = useState(false)
   const [erroGeracao, setErroGeracao] = useState<string | null>(null)
@@ -98,7 +103,7 @@ export function Plaquinha({ matriz }: { matriz: MatrizQR | null }) {
     [placa, corBase, corQR],
   )
 
-  const mudar = (nome: keyof typeof campos, valor: string) => setCampos((c) => ({ ...c, [nome]: valor }))
+  const mudar = (nome: keyof typeof campos, valor: string) => mudarEstado((e) => ({ ...e, campos: { ...e.campos, [nome]: valor } }))
   const nomeArquivo = `plaquinha-${fmt(parametros.largura, 0)}mm`
   const pronto = placa && !gerando
 

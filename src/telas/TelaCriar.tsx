@@ -1,10 +1,16 @@
+import { useState } from 'react'
 import { CamposQR } from '../componentes/CamposQR.tsx'
 import { Plaquinha } from '../componentes/Plaquinha.tsx'
 import { QrSvg } from '../componentes/QrSvg.tsx'
+import { SalvarProjeto } from '../componentes/SalvarProjeto.tsx'
 import { useConteudoQR } from '../componentes/useConteudoQR.ts'
+import { completarPlaquinha, PLAQUINHA_PADRAO, type Projeto } from '../dados/projetos.ts'
 
-export function TelaCriar() {
-  const conteudo = useConteudoQR()
+type ProjetoPlaquinha = Extract<Projeto, { tipo: 'plaquinha' }>
+
+export function TelaCriar({ projeto, aoSalvar }: { projeto: ProjetoPlaquinha | null; aoSalvar: (p: Projeto) => void }) {
+  const conteudo = useConteudoQR(projeto?.config.conteudo)
+  const [plaquinha, setPlaquinha] = useState(() => (projeto ? completarPlaquinha(projeto.config.plaquinha) : PLAQUINHA_PADRAO))
   const { resultado, texto, matriz, preenchido } = conteudo
 
   return (
@@ -30,7 +36,14 @@ export function TelaCriar() {
           )}
         </div>
       </div>
-      <Plaquinha matriz={matriz} />
+      <Plaquinha matriz={matriz} estado={plaquinha} mudarEstado={setPlaquinha} />
+      <div className="mt-6">
+        <SalvarProjeto
+          projeto={projeto}
+          dados={{ tipo: 'plaquinha', config: { conteudo: conteudo.salvo, plaquinha } }}
+          aoSalvar={aoSalvar}
+        />
+      </div>
     </section>
   )
 }

@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import type { Projeto } from './dados/projetos.ts'
 import { TelaConfiguracoes } from './telas/TelaConfiguracoes.tsx'
 import { TelaCriar } from './telas/TelaCriar.tsx'
 import { TelaPlacas } from './telas/TelaPlacas.tsx'
+import { TelaProjetos } from './telas/TelaProjetos.tsx'
 import { TelaVazia } from './telas/TelaVazia.tsx'
 
 const telas = ['Criar', 'Placas', 'Chaveiros', 'Projetos', 'Configurações'] as const
@@ -9,6 +11,20 @@ type Tela = (typeof telas)[number]
 
 export default function App() {
   const [atual, setAtual] = useState<Tela>('Criar')
+  // Projeto carregado nas telas Criar ou Placas. A sessão muda ao abrir um projeto ou usar o menu, e recria a tela.
+  const [projeto, setProjeto] = useState<Projeto | null>(null)
+  const [sessao, setSessao] = useState(0)
+
+  const irPara = (t: Tela) => {
+    setAtual(t)
+    setProjeto(null)
+    setSessao((s) => s + 1)
+  }
+  const abrir = (p: Projeto) => {
+    setProjeto(p)
+    setAtual(p.tipo === 'placa' ? 'Placas' : 'Criar')
+    setSessao((s) => s + 1)
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -20,7 +36,7 @@ export default function App() {
               <button
                 key={t}
                 type="button"
-                onClick={() => setAtual(t)}
+                onClick={() => irPara(t)}
                 aria-current={t === atual ? 'page' : undefined}
                 className={`whitespace-nowrap rounded-md px-3 py-2 text-sm ${
                   t === atual ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'
@@ -34,9 +50,11 @@ export default function App() {
       </header>
       <main className="mx-auto max-w-5xl px-4 py-6">
         {atual === 'Criar' ? (
-          <TelaCriar />
+          <TelaCriar key={sessao} projeto={projeto?.tipo === 'plaquinha' ? projeto : null} aoSalvar={setProjeto} />
         ) : atual === 'Placas' ? (
-          <TelaPlacas />
+          <TelaPlacas key={sessao} projeto={projeto?.tipo === 'placa' ? projeto : null} aoSalvar={setProjeto} />
+        ) : atual === 'Projetos' ? (
+          <TelaProjetos abrir={abrir} />
         ) : atual === 'Configurações' ? (
           <TelaConfiguracoes />
         ) : (

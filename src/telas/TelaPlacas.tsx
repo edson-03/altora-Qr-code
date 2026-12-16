@@ -4,7 +4,9 @@ import { CamposQR } from '../componentes/CamposQR.tsx'
 import { Previa3D } from '../componentes/Previa3D.tsx'
 import { useConteudoQR } from '../componentes/useConteudoQR.ts'
 import { VistaCima } from '../componentes/VistaCima.tsx'
+import { SalvarProjeto } from '../componentes/SalvarProjeto.tsx'
 import { lerMesa } from '../dados/configuracoes.ts'
+import { completarConfigPlaca, type Projeto } from '../dados/projetos.ts'
 import { arquivo3MF } from '../exportar/tresmf.ts'
 import { gerarPlacaEditorNoWorker } from '../geometria/cliente.ts'
 import { avisosDeCor, pesoPLA } from '../geometria/cores.ts'
@@ -40,9 +42,11 @@ function baixarArquivo(dados: BlobPart, nome: string, tipo: string) {
   URL.revokeObjectURL(url)
 }
 
-export function TelaPlacas() {
-  const conteudo = useConteudoQR()
-  const [config, setConfig] = useState<ConfigPlaca>(CONFIG_PADRAO)
+type ProjetoPlaca = Extract<Projeto, { tipo: 'placa' }>
+
+export function TelaPlacas({ projeto, aoSalvar }: { projeto: ProjetoPlaca | null; aoSalvar: (p: Projeto) => void }) {
+  const conteudo = useConteudoQR(projeto?.config.conteudo)
+  const [config, setConfig] = useState<ConfigPlaca>(() => (projeto ? completarConfigPlaca(projeto.config.placa) : CONFIG_PADRAO))
   const [mesa] = useState(lerMesa)
   const [placa, setPlaca] = useState<PlacaEditor | null>(null)
   const [gerando, setGerando] = useState(false)
@@ -316,6 +320,7 @@ export function TelaPlacas() {
           >
             Baixar 3MF ({placa?.partes.length ?? 0} {placa?.partes.length === 1 ? 'cor' : 'cores'})
           </button>
+          <SalvarProjeto projeto={projeto} dados={{ tipo: 'placa', config: { conteudo: conteudo.salvo, placa: config } }} aoSalvar={aoSalvar} />
         </div>
       </div>
     </section>
