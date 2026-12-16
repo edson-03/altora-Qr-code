@@ -15,7 +15,7 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 | 4B. Furo, base de mesa, NFC e pausa | concluída; faltam os testes de impressão (encaixe do chip e leitura NFC através do plástico) | `ae2a219` |
 | 5. Projetos e produção | concluída | `a77d6fb` |
 | 6. Chaveiros | concluída; falta o teste de puxão da argola (precisa da impressora) | `3dca13f` |
-| 7. QR dinâmico | concluída no computador e testada pelo usuário. Não publicada; domínio ainda não escolhido. Falta conferir "a mesma placa abre o destino novo" depois de publicar | `6af951a` |
+| 7. QR dinâmico | concluída e publicada em `https://qr.altora3d.com.br`; troca de destino testada pelo usuário no celular | `6af951a` |
 
 `docs/engenharia-reversa-qrcodeon.md` ainda não está na pasta.
 
@@ -87,8 +87,9 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - Peças comuns do formulário saíram de `TelaPlacas` para `componentes/Formulario.tsx`.
 
 **QR dinâmico (7)**
-- Serviço separado em `/redirecionador` (Cloudflare Worker + D1), com `package.json` próprio. Nada publicado; publicar só com autorização (passos no `redirecionador/LEIAME.md`).
-- Domínio: decisão adiada para a hora de publicar. O endereço do serviço fica gravado nas peças.
+- Serviço separado em `/redirecionador` (Cloudflare Worker + D1), com `package.json` próprio. Publicado com autorização em 16/12/2026 (passos no `redirecionador/LEIAME.md`).
+- Domínio: `qr.altora3d.com.br` (domínio comprado na Hostinger, DNS na Cloudflare). Ligado pelo `routes` com `custom_domain` no `wrangler.jsonc`; não criar registro DNS `qr` à mão. O endereço fica gravado nas peças: trocar exige reimprimir.
+- Banco D1 na nuvem: id no `wrangler.jsonc` (não é segredo). O `wrangler d1 create` acrescenta sozinho uma entrada duplicada com `remote: true`; manter só a do binding `BANCO`.
 - `GET /q/:codigo`: 302 com `no-store`; 404 se não existe; 410 com página "QR desativado" se desligado. Leituras: só código, dia (UTC) e total.
 - Administração em `/api/codigos` (listar, criar, PATCH destino/nome/ativo, leituras por dia), com `Authorization: Bearer`. Token comparado por SHA-256 em tempo constante. Sem token configurado, tudo é recusado.
 - Códigos: 7 caracteres de `23456789abcdefghjkmnpqrstuvwxyz` (sem 0, o, 1, l, i), sorteio sem viés com `crypto`, nova tentativa se repetir.

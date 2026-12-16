@@ -42,15 +42,16 @@ compartilhadas ficam em `src/regras.ts`.
 
 ## Publicar (só quando decidir)
 
-Precisa de uma conta na Cloudflare. Nada disso foi feito ainda.
+Já publicado em `https://qr.altora3d.com.br` (DNS do altora3d.com.br na Cloudflare). Para publicar uma
+nova versão, basta `npx wrangler deploy`. Passos da primeira publicação, para referência:
 
 1. `npx wrangler login`
 2. `npx wrangler d1 create redirecionador` e copie o `database_id` mostrado para o `wrangler.jsonc`.
 3. `npx wrangler d1 execute redirecionador --remote --file=schema.sql`
 4. `npx wrangler secret put TOKEN_ADMIN` (digite um token longo; não use o do computador).
-5. Em `wrangler.jsonc`, troque `ORIGENS` pelo endereço onde o aplicativo roda.
+5. `ORIGENS` só muda se o aplicativo deixar de rodar em `http://localhost:5173`.
 6. `npx wrangler deploy`
-7. Se for usar domínio próprio, ligue o domínio ao Worker no painel da Cloudflare.
+7. O subdomínio vem de `routes` (`custom_domain`) no `wrangler.jsonc`: o deploy cria o DNS e o certificado.
 
 Atenção: o endereço do serviço fica gravado nas peças. Se ele mudar ou sair do ar, todas as placas
 com QR dinâmico param de funcionar. Confira os limites gratuitos atuais da Cloudflare antes de publicar.

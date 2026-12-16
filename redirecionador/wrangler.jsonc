@@ -1,20 +1,27 @@
 {
-  "name": "redirecionador",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-12-01",
-  "d1_databases": [
-    {
-      "binding": "BANCO",
-      "database_name": "redirecionador",
-      // Para rodar no computador, qualquer valor serve. Ao publicar, troque pelo id
-      // que o comando "wrangler d1 create redirecionador" mostrar.
-      "database_id": "00000000-0000-0000-0000-000000000000"
-    }
-  ],
-  "vars": {
-    // Endereços do aplicativo que podem usar a administração, separados por vírgula.
-    "ORIGENS": "http://localhost:5173"
-  }
-  // O token NÃO fica aqui. No computador: arquivo .dev.vars com TOKEN_ADMIN=...
-  // Ao publicar: "wrangler secret put TOKEN_ADMIN".
+	"name": "redirecionador",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-01",
+	// Endereço gravado nas placas. Trocar depois exige reimprimir.
+	// Só funciona com o DNS do altora3d.com.br na Cloudflare.
+	"routes": [
+		{
+			"pattern": "qr.altora3d.com.br",
+			"custom_domain": true
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "BANCO",
+			"database_name": "redirecionador",
+			// Id do banco na Cloudflare. No computador, "wrangler dev" usa uma cópia local.
+			"database_id": "f8b06451-f807-44ad-8b2a-5a881c9f4aaa"
+		}
+	],
+	"vars": {
+		// Endereços do aplicativo que podem usar a administração, separados por vírgula.
+		"ORIGENS": "http://localhost:5173"
+	}
+	// O token NÃO fica aqui. No computador: arquivo .dev.vars com TOKEN_ADMIN=...
+	// Ao publicar: "wrangler secret put TOKEN_ADMIN".
 }
