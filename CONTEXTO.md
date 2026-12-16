@@ -9,8 +9,10 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 | 0. Base do projeto | concluída | `9e3ad3f` |
 | 1. Conteúdo do QR | concluída | `e66a147` |
 | 2. Plaquinha em STL | concluída | `1d3cefd` |
-| 3. 3MF em duas cores e prévia | concluída | "Etapa 3" no git log |
-| Marco: primeira peça impressa e lida | próximo passo (impressão, com o usuário) | — |
+| 3. 3MF em duas cores e prévia | concluída | `0015a1a` |
+| Marco: primeira peça impressa e lida | **pendente**: o usuário decidiu seguir sem imprimir; os padrões podem mudar depois | — |
+| 4A. Editor de placas: formas, elementos, cores, avisos | concluída | "Etapa 4A" no git log |
+| 4B. Furo, base de mesa, NFC e pausa | a fazer, depois da 4A | — |
 
 `docs/engenharia-reversa-qrcodeon.md` ainda não está na pasta.
 
@@ -40,6 +42,17 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - Aviso de contraste abaixo de 3:1 (luminância da WCAG) e de QR mais claro que o fundo.
 - Peso: volume × 1,24 g/cm³, peça maciça, total e por parte.
 
+**Editor de placas (4A)**
+- Etapa 4 dividida em 4A e 4B a pedido do usuário.
+- Posições em mm a partir do centro da placa, Y para cima. Título e subtítulo: Y é o centro da altura das maiúsculas.
+- Caixa do QR inclui a margem de 4 módulos. Nenhum elemento pode cobrir o QR (só aviso); correção continua M.
+- Cor 1 é sempre a base. Elementos da mesma cor viram uma parte; elemento na cor da base se funde à base. Partes: "Cor 1 (base)", "Cor 2"...
+- Elementos são cortados no contorno da placa (e geram aviso), para nada ficar no ar.
+- Mesmo relevo para todos os elementos.
+- Ícone: SVG lido na tela com `SVGLoader` do three (precisa de DOMParser, que o worker não tem); os contornos vão prontos para o worker. Só preenchimentos; linhas só de contorno geram aviso.
+- Mesa da impressora em `localStorage` (padrão 220 × 220); a conferência aceita girar a placa 90°.
+- Padrões combinados para a 4B: furo de 5 mm, rasgo da base de mesa inclinado 10° com folga de 0,4 mm, chip de 25 mm com 0,6 mm de folga e 1 mm de espessura, 3 camadas de 0,20 mm acima e abaixo da cavidade.
+
 ## Mapa do código
 
 - `src/qr/`: uma função pura por tipo (`link`, `whatsapp`, `instagram`, `google`, `pix`, `wifi`), `matriz.ts` (correção M, margem 4) e `catalogo.ts` (campos de cada tipo para o formulário).
@@ -48,7 +61,11 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - `src/geometria/placa.ts`: base + relevo com manifold-3d, unidos em uma peça.
 - `src/geometria/worker.ts` e `cliente.ts`: geração no Web Worker.
 - `src/geometria/cores.ts`: contraste, avisos de cor e peso em PLA.
+- `src/geometria/editor.ts`: tipos, padrões e validação da placa do editor. `layout.ts`: avisos de sobreposição, fora da placa e mesa. `svg.ts`: leitura do ícone. `placaEditor.ts`: geometria do editor, uma parte por cor. `malhaTeste.ts`: funções de teste (malha fechada, caixa).
+- `src/dados/configuracoes.ts`: tamanho da mesa no `localStorage`.
 - `src/exportar/stl.ts`: STL binário. `src/exportar/tresmf.ts`: 3MF com fflate.
+- `src/componentes/useConteudoQR.ts` e `CamposQR.tsx`: formulário do QR, usado em Criar e Placas. `CampoNumero.tsx`: campo de mm com vírgula. `VistaCima.tsx`: vista 2D com as caixas.
+- `src/telas/TelaPlacas.tsx`: editor de placas. `TelaConfiguracoes.tsx`: mesa.
 - `src/telas/TelaCriar.tsx`: formulário e QR. `src/componentes/Plaquinha.tsx`: controles, cores, avisos, peso e downloads. `src/componentes/Previa3D.tsx`: prévia com three e OrbitControls, desenhada só quando algo muda.
 
 ## Armadilhas já resolvidas
@@ -60,3 +77,5 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - O jsdom não tem WebGL: a prévia só é montada quando existe peça, e os testes da interface nunca chegam lá.
 - `zipSync` do fflate devolve um tipo genérico demais para `Blob`; `tresmf.ts` converte o tipo com `as`.
 - O build avisa que o JS principal passa de 500 kB, por causa do three. Para uso local isso não atrapalha.
+- O worker atende dois tipos de pedido (`plaquinha` e `editor`), com o mesmo esquema de número por pedido.
+- O oxlint avisa `set-state-in-effect` nas telas com geração automática. É só aviso de estilo.

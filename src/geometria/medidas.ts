@@ -15,10 +15,10 @@ export const LIMITES = {
   relevo: { min: 0.2, max: 3, rotulo: 'Relevo' },
 } as const
 
-/** Converte "1,5" ou "1.5" em número. Devolve NaN se não for número. */
+/** Converte "1,5", "1.5" ou "-2" em número. Devolve NaN se não for número. */
 export function lerNumero(texto: string): number {
   const t = texto.trim().replace(',', '.')
-  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN
+  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN
 }
 
 const mm = (n: number) => String(n).replace('.', ',')

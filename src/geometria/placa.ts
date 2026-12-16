@@ -45,13 +45,7 @@ export function gerarPlaca(wasm: ManifoldToplevel, matriz: MatrizQR, p: Parametr
   }
   const altura = p.largura + faixa
 
-  const e = FOLGA_DIAGONAL
-  const poligonos: Ponto[][] = retangulosQR(matriz, modulo, altura).map(([x0, y0, x1, y1]) => [
-    [x0 - e, y0 - e],
-    [x1 + e, y0 - e],
-    [x1 + e, y1 + e],
-    [x0 - e, y1 + e],
-  ])
+  const poligonos = poligonosQR(matriz, modulo, 0, altura)
   if (texto) poligonos.push(...texto.contornos)
 
   const lixo: (Manifold | CrossSection)[] = []
@@ -80,7 +74,18 @@ export function gerarPlaca(wasm: ManifoldToplevel, matriz: MatrizQR, p: Parametr
   }
 }
 
-function paraMalha(m: Manifold): Malha {
+/** Polígonos dos módulos escuros, com a folga diagonal. `x0` é a borda esquerda e `yTopo` a de cima do QR. */
+export function poligonosQR(matriz: MatrizQR, modulo: number, x0: number, yTopo: number): Ponto[][] {
+  const e = FOLGA_DIAGONAL
+  return retangulosQR(matriz, modulo, yTopo).map(([a, b, c, d]) => [
+    [x0 + a - e, b - e],
+    [x0 + c + e, b - e],
+    [x0 + c + e, d + e],
+    [x0 + a - e, d + e],
+  ])
+}
+
+export function paraMalha(m: Manifold): Malha {
   const mesh = m.getMesh()
   const vertices = new Float32Array(mesh.numVert * 3)
   for (let i = 0; i < mesh.numVert; i++) {

@@ -1,14 +1,17 @@
-import type { PedidoPlaca, RespostaPlaca } from './worker.ts'
+import type { Mensagem, PedidoEditor, PedidoPlaca, RespostaEditor, RespostaPlaca } from './worker.ts'
+
+type Resposta = RespostaPlaca | RespostaEditor
+type SemId<T> = T extends unknown ? Omit<T, 'id'> : never
 
 let worker: Worker | null = null
 let proximoId = 0
-const pendentes = new Map<number, (r: RespostaPlaca) => void>()
+const pendentes = new Map<number, (r: Resposta) => void>()
 
-/** Gera a plaquinha no Web Worker. Cada pedido recebe a sua própria resposta. */
-export function gerarPlacaNoWorker(pedido: PedidoPlaca): Promise<RespostaPlaca> {
+/** Envia um pedido ao Web Worker. Cada pedido recebe a sua própria resposta. */
+function enviar(mensagem: SemId<Mensagem>): Promise<Resposta> {
   if (!worker) {
     worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = (e: MessageEvent<{ id: number; resposta: RespostaPlaca }>) => {
+    worker.onmessage = (e: MessageEvent<{ id: number; resposta: Resposta }>) => {
       pendentes.get(e.data.id)?.(e.data.resposta)
       pendentes.delete(e.data.id)
     }
@@ -20,6 +23,12 @@ export function gerarPlacaNoWorker(pedido: PedidoPlaca): Promise<RespostaPlaca> 
   const id = proximoId++
   return new Promise((resolve) => {
     pendentes.set(id, resolve)
-    worker!.postMessage({ id, pedido })
+    worker!.postMessage({ ...mensagem, id })
   })
 }
+
+export const gerarPlacaNoWorker = (pedido: PedidoPlaca) =>
+  enviar({ tipo: 'plaquinha', pedido }) as Promise<RespostaPlaca>
+
+export const gerarPlacaEditorNoWorker = (pedido: PedidoEditor) =>
+  enviar({ tipo: 'editor', pedido }) as Promise<RespostaEditor>

@@ -6,7 +6,8 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { stlBinario } from '../exportar/stl.ts'
 import { gerarMatriz, type MatrizQR } from '../qr/matriz.ts'
 import { lerNumero, PADRAO, retangulosQR, semaforo, validarParametros } from './medidas.ts'
-import { gerarPlaca, type Malha } from './placa.ts'
+import { caixa, malhaFechada } from './malhaTeste.ts'
+import { gerarPlaca } from './placa.ts'
 
 let wasm: ManifoldToplevel
 let fonte: Font
@@ -17,34 +18,6 @@ beforeAll(async () => {
   const arquivo = readFileSync('node_modules/@fontsource/roboto/files/roboto-latin-700-normal.woff')
   fonte = parse(arquivo.buffer.slice(arquivo.byteOffset, arquivo.byteOffset + arquivo.byteLength))
 })
-
-/** Cada aresta precisa aparecer em exatamente 2 triângulos, uma vez em cada sentido. */
-function malhaFechada({ vertices, triangulos }: Malha): boolean {
-  const chave = (i: number) => `${vertices[i * 3]},${vertices[i * 3 + 1]},${vertices[i * 3 + 2]}`
-  const arestas = new Map<string, number>()
-  for (let t = 0; t < triangulos.length; t += 3) {
-    for (let k = 0; k < 3; k++) {
-      const a = chave(triangulos[t + k])
-      const b = chave(triangulos[t + ((k + 1) % 3)])
-      arestas.set(`${a}|${b}`, (arestas.get(`${a}|${b}`) ?? 0) + 1)
-    }
-  }
-  for (const [aresta, n] of arestas) {
-    const [a, b] = aresta.split('|')
-    if (n !== 1 || arestas.get(`${b}|${a}`) !== 1) return false
-  }
-  return true
-}
-
-function caixa({ vertices }: Malha) {
-  const min = [Infinity, Infinity, Infinity]
-  const max = [-Infinity, -Infinity, -Infinity]
-  for (let i = 0; i < vertices.length; i++) {
-    min[i % 3] = Math.min(min[i % 3], vertices[i])
-    max[i % 3] = Math.max(max[i % 3], vertices[i])
-  }
-  return { min, max }
-}
 
 const matrizQR = gerarMatriz('https://meusite.com.br')
 

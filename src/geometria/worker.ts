@@ -3,11 +3,18 @@ import wasmUrl from 'manifold-3d/manifold.wasm?url'
 import fonteUrl from '@fontsource/roboto/files/roboto-latin-700-normal.woff?url'
 import { parse, type Font } from 'opentype.js'
 import type { MatrizQR } from '../qr/matriz.ts'
+import type { ConfigPlaca } from './editor.ts'
 import type { ParametrosPlaca } from './medidas.ts'
-import { gerarPlaca, type Placa } from './placa.ts'
+import { gerarPlaca, type Malha, type Placa } from './placa.ts'
+import { gerarPlacaEditor, type IconeContornos, type PlacaEditor } from './placaEditor.ts'
 
 export type PedidoPlaca = { matriz: MatrizQR; parametros: ParametrosPlaca }
 export type RespostaPlaca = { ok: true; placa: Placa } | { ok: false; erro: string }
+
+export type PedidoEditor = { config: ConfigPlaca; matriz: MatrizQR | null; icone: IconeContornos | null }
+export type RespostaEditor = { ok: true; placa: PlacaEditor } | { ok: false; erro: string }
+
+export type Mensagem = { id: number } & ({ tipo: 'plaquinha'; pedido: PedidoPlaca } | { tipo: 'editor'; pedido: PedidoEditor })
 
 let wasm: Promise<ManifoldToplevel> | null = null
 let fonte: Promise<Font> | null = null
@@ -19,20 +26,26 @@ const carregarWasm = () =>
   }))
 const carregarFonte = () => (fonte ??= fetch(fonteUrl).then(async (r) => parse(await r.arrayBuffer())))
 
-self.onmessage = async ({ data }: MessageEvent<{ id: number; pedido: PedidoPlaca }>) => {
-  const { id, pedido } = data
+const buffers = (malhas: Malha[]) => malhas.flatMap((x) => [x.vertices.buffer, x.triangulos.buffer])
+
+self.onmessage = async ({ data }: MessageEvent<Mensagem>) => {
+  const { id } = data
   try {
-    const precisaFonte = pedido.parametros.texto.trim() !== ''
-    const [m, f] = await Promise.all([carregarWasm(), precisaFonte ? carregarFonte() : null])
-    const placa = gerarPlaca(m, pedido.matriz, pedido.parametros, f)
-    const buffers = [placa.malha, placa.partes.base.malha, placa.partes.qr.malha].flatMap((x) => [
-      x.vertices.buffer,
-      x.triangulos.buffer,
-    ])
-    const resposta: RespostaPlaca = { ok: true, placa }
-    self.postMessage({ id, resposta }, { transfer: buffers })
+    if (data.tipo === 'plaquinha') {
+      const { matriz, parametros } = data.pedido
+      const [m, f] = await Promise.all([carregarWasm(), parametros.texto.trim() ? carregarFonte() : null])
+      const placa = gerarPlaca(m, matriz, parametros, f)
+      const resposta: RespostaPlaca = { ok: true, placa }
+      self.postMessage({ id, resposta }, { transfer: buffers([placa.malha, placa.partes.base.malha, placa.partes.qr.malha]) })
+    } else {
+      const { config, matriz, icone } = data.pedido
+      const temTexto = [config.titulo, config.subtitulo].some((t) => t.ativo && t.texto.trim())
+      const [m, f] = await Promise.all([carregarWasm(), temTexto ? carregarFonte() : null])
+      const placa = gerarPlacaEditor(m, config, matriz, f, icone)
+      const resposta: RespostaEditor = { ok: true, placa }
+      self.postMessage({ id, resposta }, { transfer: buffers(placa.partes.map((p) => p.malha)) })
+    }
   } catch (e) {
-    const resposta: RespostaPlaca = { ok: false, erro: e instanceof Error ? e.message : String(e) }
-    self.postMessage({ id, resposta })
+    self.postMessage({ id, resposta: { ok: false, erro: e instanceof Error ? e.message : String(e) } })
   }
 }

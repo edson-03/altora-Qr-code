@@ -16,3 +16,12 @@ test('troca de tela ao clicar no menu', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Chaveiros' }))
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Chaveiros')
 })
+
+test('abre a tela Placas com o editor e a tela Configurações com a mesa', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Placas' }))
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Placas')
+  expect(screen.getByRole('img', { name: 'Vista de cima da placa' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Configurações' }))
+  expect(screen.getByLabelText('Largura (mm)')).toBeTruthy()
+})

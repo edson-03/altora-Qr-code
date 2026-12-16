@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { TelaConfiguracoes } from './telas/TelaConfiguracoes.tsx'
 import { TelaCriar } from './telas/TelaCriar.tsx'
+import { TelaPlacas } from './telas/TelaPlacas.tsx'
 import { TelaVazia } from './telas/TelaVazia.tsx'
 
 const telas = ['Criar', 'Placas', 'Chaveiros', 'Projetos', 'Configurações'] as const
@@ -31,7 +33,15 @@ export default function App() {
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-6">
-        {atual === 'Criar' ? <TelaCriar /> : <TelaVazia titulo={atual} />}
+        {atual === 'Criar' ? (
+          <TelaCriar />
+        ) : atual === 'Placas' ? (
+          <TelaPlacas />
+        ) : atual === 'Configurações' ? (
+          <TelaConfiguracoes />
+        ) : (
+          <TelaVazia titulo={atual} />
+        )}
       </main>
     </div>
   )
