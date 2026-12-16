@@ -15,7 +15,7 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 | 4B. Furo, base de mesa, NFC e pausa | concluída; faltam os testes de impressão (encaixe do chip e leitura NFC através do plástico) | `ae2a219` |
 | 5. Projetos e produção | concluída | `a77d6fb` |
 | 6. Chaveiros | concluída; falta o teste de puxão da argola (precisa da impressora) | `3dca13f` |
-| 7. QR dinâmico | feita e testada no computador; aguardando os testes do usuário. Não publicada; domínio ainda não escolhido | `8ea5c05` (parcial) |
+| 7. QR dinâmico | concluída no computador e testada pelo usuário. Não publicada; domínio ainda não escolhido. Falta conferir "a mesma placa abre o destino novo" depois de publicar | `6af951a` |
 
 `docs/engenharia-reversa-qrcodeon.md` ainda não está na pasta.
 

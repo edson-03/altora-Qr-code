@@ -264,7 +264,7 @@ Teste localmente. Não publique sem minha autorização.
 
 **Pronto quando:**
 - [ ] A mesma placa abre o destino novo após a troca
-- [ ] Sem o token, ninguém altera nada
+- [x] Sem o token, ninguém altera nada
 
 ---
 
