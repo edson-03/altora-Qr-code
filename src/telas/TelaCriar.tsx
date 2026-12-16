@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Plaquinha } from '../componentes/Plaquinha.tsx'
 import { QrSvg } from '../componentes/QrSvg.tsx'
 import { tiposQR, valoresIniciais, type Campo } from '../qr/catalogo.ts'
 import { gerarMatriz } from '../qr/matriz.ts'
@@ -59,6 +60,7 @@ export function TelaCriar() {
           )}
         </div>
       </div>
+      <Plaquinha matriz={matriz} />
     </section>
   )
 }

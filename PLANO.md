@@ -126,9 +126,9 @@ Teste dimensões, volume positivo e malha fechada.
 ```
 
 **Pronto quando:**
-- [ ] O STL abre no fatiador sem aviso de erro
-- [ ] As medidas no fatiador são iguais às da tela
-- [ ] O QR não está espelhado
+- [x] O STL abre no fatiador sem aviso de erro
+- [x] As medidas no fatiador são iguais às da tela
+- [x] O QR não está espelhado
 
 ---
 
