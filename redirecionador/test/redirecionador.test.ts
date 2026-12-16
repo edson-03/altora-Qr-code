@@ -1,7 +1,13 @@
-import { env, SELF } from 'cloudflare:test'
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { ALFABETO, gerarCodigo, TAMANHO_CODIGO, validarDestino } from '../src/index.ts'
-import schema from '../schema.sql?raw'
+import servico, { type Env } from '../src/index.ts'
+import { ALFABETO, gerarCodigo, TAMANHO_CODIGO, validarDestino } from '../src/regras.ts'
+import { criarD1Falso, type D1Falso } from './d1Falso.ts'
+
+const schema = readFileSync(new URL('../schema.sql', import.meta.url), 'utf-8')
+let banco: D1Falso
+let env: Env
+const SELF = { fetch: (url: string, init?: RequestInit) => servico.fetch(new Request(url, init), env) }
 
 const BASE = 'https://qr.exemplo'
 const TOKEN = 'token-de-teste'
@@ -15,17 +21,18 @@ const criar = async (destino: string, nome = '') => {
   expect(r.status).toBe(201)
   return (await r.json()) as { codigo: string; destino: string }
 }
-const abrir = (codigo: string) => SELF.fetch(`${BASE}/q/${codigo}`, { redirect: 'manual' })
+const abrir = (codigo: string) => SELF.fetch(`${BASE}/q/${codigo}`)
 
-beforeEach(async () => {
-  const comandos = schema
-    .split(';')
-    .map((s) => s.replace(/--.*$/gm, '').trim())
-    .filter(Boolean)
-  await env.BANCO.batch([...comandos.map((c) => env.BANCO.prepare(c)), env.BANCO.prepare('DELETE FROM leituras'), env.BANCO.prepare('DELETE FROM codigos')])
+beforeEach(() => {
+  banco = criarD1Falso(schema)
+  env = { BANCO: banco as unknown as D1Database, TOKEN_ADMIN: TOKEN, ORIGENS: 'http://localhost:5173' }
 })
 
 describe('códigos e destinos', () => {
+  test('o arquivo principal só exporta o handler (o runtime recusa outras exportações)', async () => {
+    expect(Object.keys(await import('../src/index.ts'))).toEqual(['default'])
+  })
+
   test('código tem 7 caracteres do alfabeto sem letras parecidas', () => {
     for (let i = 0; i < 200; i++) {
       const c = gerarCodigo()
@@ -77,8 +84,7 @@ describe('redirecionamento', () => {
     const lista = (await (await admin('/codigos')).json()) as { leituras: number }[]
     expect(lista[0].leituras).toBe(3)
     // A tabela só tem código, dia e total.
-    const colunas = await env.BANCO.prepare('PRAGMA table_info(leituras)').all<{ name: string }>()
-    expect(colunas.results.map((c) => c.name)).toEqual(['codigo', 'dia', 'total'])
+    expect(banco.colunas('leituras')).toEqual(['codigo', 'dia', 'total'])
   })
 })
 

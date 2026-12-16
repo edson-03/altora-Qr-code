@@ -29,3 +29,6 @@ dist-ssr
 # Redirecionador: segredos locais e banco local
 .dev.vars
 .wrangler
+
+# Protótipos do design
+Claude outputs/

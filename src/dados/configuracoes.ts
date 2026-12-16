@@ -20,3 +20,17 @@ export function lerMesa(): Mesa {
 export function salvarMesa(mesa: Mesa): void {
   localStorage.setItem(CHAVE, JSON.stringify(mesa))
 }
+
+const CHAVE_PRECO = 'gerador-qr-3d:preco-kg'
+/** Valor de exemplo, até o usuário informar o seu. */
+export const PRECO_KG_PADRAO = 120
+
+/** Preço do filamento em R$ por kg, salvo neste navegador. */
+export function lerPrecoKg(): number {
+  const v = Number(localStorage.getItem(CHAVE_PRECO))
+  return Number.isFinite(v) && v > 0 ? v : PRECO_KG_PADRAO
+}
+
+export function salvarPrecoKg(preco: number): void {
+  localStorage.setItem(CHAVE_PRECO, String(preco))
+}

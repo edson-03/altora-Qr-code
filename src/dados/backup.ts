@@ -29,6 +29,12 @@ function problemaProjeto(p: unknown): string | null {
   if (!ehTexto(p.observacao)) return 'campo "observacao" inválido'
   if (!TIPOS_PROJETO.includes(p.tipo as never)) return `tipo "${String(p.tipo)}" desconhecido`
   if (!ETAPAS.includes(p.etapa as never)) return `etapa "${String(p.etapa)}" desconhecida`
+  if (p.cliente !== undefined && !ehTexto(p.cliente)) return 'campo "cliente" inválido'
+  if (p.prazo !== undefined && p.prazo !== '' && !ehData(p.prazo)) return 'campo "prazo" não é uma data'
+  if (p.quantidade !== undefined && typeof p.quantidade !== 'number') return 'campo "quantidade" não é um número'
+  if (p.venda !== undefined && !(ehObjeto(p.venda) && Object.values(p.venda).every((v) => typeof v === 'number'))) {
+    return 'valores do preço de venda inválidos'
+  }
   if (!ehData(p.criadoEm)) return 'campo "criadoEm" não é uma data'
   if (!ehData(p.atualizadoEm)) return 'campo "atualizadoEm" não é uma data'
 
@@ -58,7 +64,7 @@ export type ResultadoValidacao = { ok: true; backup: Backup } | { ok: false; err
 /** Confere o arquivo inteiro antes de gravar qualquer coisa. */
 export function validarBackup(dados: unknown): ResultadoValidacao {
   if (!ehObjeto(dados) || dados.app !== APP_BACKUP) {
-    return { ok: false, erro: 'Este arquivo não é um backup deste aplicativo. Escolha o arquivo .json exportado na tela Projetos.' }
+    return { ok: false, erro: 'Este arquivo não é um backup deste aplicativo. Escolha o arquivo .json exportado em Ajustes.' }
   }
   if (typeof dados.versao !== 'number' || dados.versao < 1) return { ok: false, erro: 'Backup sem número de versão válido.' }
   if (dados.versao > VERSAO_BACKUP) {

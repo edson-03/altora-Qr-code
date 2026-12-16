@@ -14,11 +14,12 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 | 4A. Editor de placas: formas, elementos, cores, avisos | concluída | `ed206e2` |
 | 4B. Furo, base de mesa, NFC e pausa | concluída; faltam os testes de impressão (encaixe do chip e leitura NFC através do plástico) | `ae2a219` |
 | 5. Projetos e produção | concluída | `a77d6fb` |
-| 6. Chaveiros | concluída; falta o teste de puxão da argola (precisa da impressora) | "Etapa 6" no git log |
+| 6. Chaveiros | concluída; falta o teste de puxão da argola (precisa da impressora) | `3dca13f` |
+| 7. QR dinâmico | feita e testada no computador; aguardando os testes do usuário. Não publicada; domínio ainda não escolhido | `8ea5c05` (parcial) |
 
 `docs/engenharia-reversa-qrcodeon.md` ainda não está na pasta.
 
-**Quando a impressora chegar:** ajustar a mesa em Configurações, fazer o marco (plaquinhas A, B e C e leitura com dois celulares) e imprimir de verdade o que foi conferido só no fatiador nas Etapas 2 e 3. Na Etapa 4: imprimir o disco de teste da cavidade, ajustar a folga, conferir o encaixe do chip e a leitura NFC através do plástico, e marcar esses itens no PLANO.md. Ajustar os padrões de largura e relevo conforme o resultado. Na Etapa 6: imprimir um chaveiro e dar um puxão firme na argola; se quebrar, aumentar `PAREDE_ARGOLA` ou a espessura padrão.
+**Quando a impressora chegar:** ajustar a mesa em Ajustes, fazer o marco (plaquinhas A, B e C e leitura com dois celulares) e imprimir de verdade o que foi conferido só no fatiador nas Etapas 2 e 3. Na Etapa 4: imprimir o disco de teste da cavidade, ajustar a folga, conferir o encaixe do chip e a leitura NFC através do plástico, e marcar esses itens no PLANO.md. Ajustar os padrões de largura e relevo conforme o resultado. Na Etapa 6: imprimir um chaveiro e dar um puxão firme na argola; se quebrar, aumentar `PAREDE_ARGOLA` ou a espessura padrão.
 
 ## Decisões fora do PLANO.md
 
@@ -85,6 +86,39 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - Projeto tipo `chaveiro` guarda conteúdo do QR, configuração e o texto da lista de nomes.
 - Peças comuns do formulário saíram de `TelaPlacas` para `componentes/Formulario.tsx`.
 
+**QR dinâmico (7)**
+- Serviço separado em `/redirecionador` (Cloudflare Worker + D1), com `package.json` próprio. Nada publicado; publicar só com autorização (passos no `redirecionador/LEIAME.md`).
+- Domínio: decisão adiada para a hora de publicar. O endereço do serviço fica gravado nas peças.
+- `GET /q/:codigo`: 302 com `no-store`; 404 se não existe; 410 com página "QR desativado" se desligado. Leituras: só código, dia (UTC) e total.
+- Administração em `/api/codigos` (listar, criar, PATCH destino/nome/ativo, leituras por dia), com `Authorization: Bearer`. Token comparado por SHA-256 em tempo constante. Sem token configurado, tudo é recusado.
+- Códigos: 7 caracteres de `23456789abcdefghjkmnpqrstuvwxyz` (sem 0, o, 1, l, i), sorteio sem viés com `crypto`, nova tentativa se repetir.
+- CORS só para os endereços em `ORIGENS` (`wrangler.jsonc`, padrão `http://localhost:5173`).
+- Token: no computador fica em `redirecionador/.dev.vars` (fora do Git); publicado, em `wrangler secret`. No aplicativo, o token fica só no `sessionStorage` (some ao fechar a aba); o endereço do serviço, no `localStorage`.
+- Tela "QR dinâmico": cria, troca destino, liga/desliga, leituras de 30 dias e "Copiar link". O link curto é colado no tipo Link das outras telas (não há tipo de QR próprio).
+- Testes do serviço no Node com `node:sqlite` imitando o D1 (`test/d1Falso.ts`). O `@cloudflare/vitest-pool-workers` não aceita Vitest 5 e foi descontinuado; o substituto não foi instalado.
+- Vitest da raiz roda só `src/**`.
+
+**Visual e telas (novo design "Petróleo", aprovado pelo usuário)**
+- Cores em `src/index.css`, no `@theme`: petróleo `#0F4454` (marca), laranja `#FF5825` (ação), fundo claro. Substituiu o tema vinho.
+- Branco sobre laranja tem contraste 3,15:1: só em letra de 19 px em negrito ou maior, como em `botao.principal`.
+- `botao.principal` (laranja) é uma ação por tela; `botao.forte` (petróleo) é a ação que se repete.
+- Fontes Atkinson Hyperlegible em `src/fontes/` (licença OFL), sem pacote. O relevo das peças continua em Roboto Bold.
+- Menu lateral com Início, Produção, QR dinâmico e Ajustes. No editor fica só com ícones. No celular vai para baixo da tela e some no editor.
+- Criar, Placas e Chaveiros viraram um editor só, em 3 passos: Conteúdo, Aparência, Imprimir (`TelaCriar.tsx`). Em Aparência, as escolhas prontas ficam em cima e todos os ajustes finos em "Todos os ajustes".
+- Projetos virou Produção (quadro e lista). Configurações virou Ajustes, e o backup foi para lá.
+- Palco com três vistas: "Em uso" (desenho ao lado de um celular na mesma escala), "Na impressora" (3D real) e "De cima". "Em uso" não existe para chaveiros.
+- Sem conteúdo no QR, a prévia usa um QR de exemplo, e baixar fica bloqueado até preencher. Antes, a placa sem conteúdo podia ser baixada sem QR; agora é preciso desligar o QR.
+- Impedem baixar: medida inválida, conteúdo do QR ou lista de nomes faltando e ícone com erro. QR pequeno e cores ruins só avisam.
+- Ligar o NFC sobe a espessura da base até o mínimo para o chip.
+- Rascunhos: o que muda e não foi guardado vai para o `localStorage` na hora (até 5, `rascunhos.ts`). Substituem a pergunta "Sair sem salvar?". Podem conter senha de Wi-Fi e chave Pix, só neste navegador, e não entram no backup.
+- Apagar, descartar e mudar etapa têm "Desfazer" no lugar da confirmação. "Substituir tudo" no backup ainda confirma.
+- Projeto ganhou campos opcionais: `cliente`, `prazo` (AAAA-MM-DD), `quantidade` e `venda`. Projetos e backups antigos continuam válidos; a versão do backup segue 1.
+- Preço: material (peso × R$/kg) + outros custos + ganho em %. R$ 120/kg é só um valor de exemplo, trocado em Ajustes.
+- `Semaforo.tsx` fica em "Medidas e peso"; as colunas precisam acompanhar `semaforo()` de `medidas.ts`.
+- No celular, um dedo para os lados gira a peça e para cima ou para baixo rola a página.
+- O jsdom não tem WebGL nem Worker: a geração na tela foi conferida no Chrome.
+- Arquivos antigos sem uso (TelaPlacas, TelaChaveiros, TelaVazia, ConfirmarSaida, Etapas, Mesa, Plaquinha, SalvarProjeto) foram apagados. Protótipos do design ficam em `Claude outputs/`, fora do Git.
+
 ## Mapa do código
 
 - `src/qr/`: uma função pura por tipo (`link`, `whatsapp`, `instagram`, `google`, `pix`, `wifi`), `matriz.ts` (correção M, margem 4) e `catalogo.ts` (campos de cada tipo para o formulário).
@@ -97,10 +131,14 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - `src/geometria/chaveiros.ts`: padrão do chaveiro, ajuste do texto e da gota, leitura dos nomes e geração do lote. `arranjo.ts`: distribuição em fileiras na mesa.
 - `src/dados/configuracoes.ts`: tamanho da mesa no `localStorage`.
 - `src/dados/projetos.ts`: tipos, banco dexie e operações dos projetos. `backup.ts`: montar, validar e importar backup.
+- `src/dados/dinamico.ts`: conexão e pedidos ao redirecionador. `src/telas/TelaDinamico.tsx`: tela do QR dinâmico.
+- `redirecionador/src/index.ts`: handler do Worker (só `export default`). `regras.ts`: código e validação do destino. `schema.sql`: tabelas.
 - `src/exportar/stl.ts`: STL binário. `src/exportar/tresmf.ts`: 3MF com fflate.
-- `src/componentes/useConteudoQR.ts` e `CamposQR.tsx`: formulário do QR, usado em Criar e Placas. `CampoNumero.tsx`: campo de mm com vírgula. `VistaCima.tsx`: vista 2D com as caixas.
-- `src/telas/TelaPlacas.tsx`: editor de placas. `TelaConfiguracoes.tsx`: mesa. `TelaChaveiros.tsx`: chaveiros com lista de nomes. `src/componentes/Formulario.tsx`: blocos, seletores de cor/posição, editor de texto e download, usados em Placas e Chaveiros. `TelaProjetos.tsx`: lista, busca, etapas e backup. `src/componentes/SalvarProjeto.tsx`: salvar, salvar alterações, salvar como novo.
-- `src/telas/TelaCriar.tsx`: formulário e QR. `src/componentes/Plaquinha.tsx`: controles, cores, avisos, peso e downloads. `src/componentes/Previa3D.tsx`: prévia com three e OrbitControls, desenhada só quando algo muda.
+- `src/pecas/`: a peça vista pela interface. `modelos.ts` (modelos, tamanhos, formatos e cores prontas), `edicao.ts` (peça aberta no editor), `usePecaGerada.ts` (pede ao worker e prepara prévia, pesos e downloads), `exame.ts` (conferência), `contorno.ts` (contorno para os desenhos), `preco.ts`, `prazo.ts`.
+- `src/dados/rascunhos.ts` e `useProjetos.ts`: rascunhos e lista de projetos que se atualiza sozinha.
+- `src/componentes/`: `Menu`, `Palco`, `Previa3D`, `VistaCima`, `PecaSvg` (desenho de frente e em uso), `Miniatura`, `Recado` (avisos com Desfazer), `Formulario`, `CamposQR`, `CampoNumero`, `Leituras`, `Semaforo`.
+- `src/telas/`: `TelaInicio`, `TelaCriar` (editor, com os passos em `editor/`), `TelaProjetos` (Produção), `TelaDinamico`, `TelaConfiguracoes` (Ajustes).
+- Visual compartilhado: classes em `src/componentes/estilos.ts`, `Aviso.tsx` e `Situacao.tsx` (ícones de bom, atenção e ruim).
 
 ## Armadilhas já resolvidas
 
@@ -112,4 +150,8 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - `zipSync` do fflate devolve um tipo genérico demais para `Blob`; `tresmf.ts` converte o tipo com `as`.
 - O build avisa que o JS principal passa de 500 kB, por causa do three. Para uso local isso não atrapalha.
 - O worker atende três tipos de pedido (`plaquinha`, `editor` e `chaveiros`), com o mesmo esquema de número por pedido.
+- O Worker só pode exportar o handler em `src/index.ts`; outras exportações derrubam o `wrangler dev` ("Incorrect type for map entry"). Há teste para isso.
+- A instalação do `wrangler` é pesada (`workerd`); com internet lenta passou de 25 minutos.
+- Sem `Worker` (jsdom ou navegador muito antigo), `cliente.ts` devolve erro com mensagem em vez de quebrar.
+- Testes lentos sob carga: `pecas.test.ts` tem limite de 60 s e `TelaProjetos.test.tsx` espera até 5 s pelos elementos.
 - O oxlint avisa `set-state-in-effect` nas telas com geração automática. É só aviso de estilo.

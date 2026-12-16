@@ -10,12 +10,14 @@ import {
   type CodigoDinamico,
   type LeituraDia,
 } from '../dados/dinamico.ts'
+import { Aviso } from '../componentes/Aviso.tsx'
+import { botao, estiloPagina, estiloPainel, estiloTitulo } from '../componentes/estilos.ts'
+import { CampoTexto } from '../componentes/Formulario.tsx'
+import { Leituras } from '../componentes/Leituras.tsx'
 import { gerarLink } from '../qr/link.ts'
 
-const estiloEntrada = 'mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2'
-const botao = 'rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm disabled:opacity-40'
-
-export function TelaDinamico() {
+/** `criarPeca`: abre uma placa nova com o link curto já preenchido. */
+export function TelaDinamico({ criarPeca }: { criarPeca: (nome: string, link: string) => void }) {
   const [conexao, setConexao] = useState(lerConexao)
   const [codigos, setCodigos] = useState<CodigoDinamico[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -61,75 +63,77 @@ export function TelaDinamico() {
     setCodigos((cs) => cs?.map((c) => (c.codigo === atualizado.codigo ? { ...c, ...atualizado } : c)) ?? null)
 
   return (
-    <section className="space-y-6">
-      <div>
-        <h2 className="text-xl font-semibold">QR dinâmico</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          O QR grava um link curto do seu serviço. Depois de imprimir, você troca o destino aqui sem refazer a peça. Cole o link
-          curto no tipo "Link" das telas Criar, Placas ou Chaveiros.
-        </p>
-      </div>
+    <main className={estiloPagina}>
+      <h1 className={estiloTitulo}>QR dinâmico</h1>
+      <p className="mt-1.5 max-w-[62ch] text-tinta-suave">
+        O QR guarda um link curto do seu serviço. Depois de imprimir, você troca o destino aqui, sem refazer a peça.
+      </p>
 
-      <div className="grid max-w-xl gap-3 rounded-md border border-slate-200 bg-white p-3">
-        <h3 className="font-semibold">Conexão</h3>
-        <label className="block">
-          <span className="text-sm font-medium">Endereço do serviço</span>
-          <input className={estiloEntrada} value={conexao.endereco} onChange={(e) => setConexao({ ...conexao, endereco: e.target.value })} />
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium">Token de administração</span>
-          <input
-            type="password"
-            autoComplete="off"
-            className={estiloEntrada}
-            value={conexao.token}
-            onChange={(e) => setConexao({ ...conexao, token: e.target.value })}
-          />
-        </label>
-        <p className="-mt-2 text-xs text-slate-500">O token fica guardado só até fechar esta aba.</p>
-        <button type="button" disabled={ocupado} onClick={conectar} className="w-fit rounded-md bg-slate-900 px-4 py-2 text-white disabled:opacity-40">
-          Conectar
-        </button>
-      </div>
-
-      {erro && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
-          {erro}
-        </p>
-      )}
-      {aviso && (
-        <p role="status" className="rounded-md bg-green-50 p-3 text-sm text-green-800">
-          {aviso}
-        </p>
-      )}
-
-      {codigos && (
-        <>
-          <div className="grid max-w-xl gap-3 rounded-md border border-slate-200 bg-white p-3">
-            <h3 className="font-semibold">Novo código</h3>
-            <label className="block">
-              <span className="text-sm font-medium">Nome (para você reconhecer)</span>
-              <input className={estiloEntrada} maxLength={60} value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} />
-            </label>
-            <label className="block">
-              <span className="text-sm font-medium">Destino</span>
-              <input className={estiloEntrada} value={novo.destino} onChange={(e) => setNovo({ ...novo, destino: e.target.value })} />
-            </label>
-            <button type="button" disabled={ocupado} onClick={criar} className="w-fit rounded-md bg-slate-900 px-4 py-2 text-white disabled:opacity-40">
-              Criar código
+      <div className="mt-5 max-w-3xl space-y-5">
+        {!codigos ? (
+          <section className={`${estiloPainel} space-y-4`}>
+            <h2 className="text-xl font-bold">Conectar ao serviço</h2>
+            <CampoTexto rotulo="Endereço do serviço" valor={conexao.endereco} mudar={(endereco) => setConexao({ ...conexao, endereco })} />
+            <CampoTexto
+              rotulo="Token de administração"
+              tipo="password"
+              valor={conexao.token}
+              mudar={(token) => setConexao({ ...conexao, token })}
+              ajuda="Fica guardado só até fechar esta aba."
+            />
+            <button type="button" disabled={ocupado} onClick={conectar} className={botao.principal}>
+              Conectar
             </button>
-          </div>
+          </section>
+        ) : (
+          <section className={`${estiloPainel} space-y-4`}>
+            <h2 className="text-xl font-bold">Novo código</h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              <CampoTexto rotulo="Nome (para você reconhecer)" maximo={60} valor={novo.nome} mudar={(nome) => setNovo({ ...novo, nome })} />
+              <CampoTexto rotulo="Destino" dica="meusite.com.br" valor={novo.destino} mudar={(destino) => setNovo({ ...novo, destino })} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={ocupado} onClick={criar} className={botao.principal}>
+                Criar código
+              </button>
+              <button
+                type="button"
+                className={botao.texto}
+                onClick={() => {
+                  setCodigos(null)
+                  setErro(null)
+                  setAviso(null)
+                }}
+              >
+                Trocar conexão
+              </button>
+            </div>
+          </section>
+        )}
 
-          <div className="space-y-3">
-            <h3 className="font-semibold">Códigos ({codigos.length})</h3>
-            {codigos.length === 0 && <p className="text-sm text-slate-600">Nenhum código ainda.</p>}
+        {erro && <Aviso tipo="ruim">{erro}</Aviso>}
+        {aviso && <Aviso tipo="bom">{aviso}</Aviso>}
+
+        {codigos && (
+          <>
+            <h2 className="pt-3 text-xl font-bold">Códigos ({codigos.length})</h2>
+            {codigos.length === 0 && <p className="text-tinta-suave">Nenhum código ainda.</p>}
             {codigos.map((c) => (
-              <ItemCodigo key={c.codigo} item={c} endereco={conexao.endereco} ocupado={ocupado} executar={executar} trocar={trocar} conexao={conexao} />
+              <ItemCodigo
+                key={c.codigo}
+                item={c}
+                endereco={conexao.endereco}
+                ocupado={ocupado}
+                executar={executar}
+                trocar={trocar}
+                conexao={conexao}
+                criarPeca={criarPeca}
+              />
             ))}
-          </div>
-        </>
-      )}
-    </section>
+          </>
+        )}
+      </div>
+    </main>
   )
 }
 
@@ -142,6 +146,7 @@ function ItemCodigo({
   ocupado,
   executar,
   trocar,
+  criarPeca,
 }: {
   item: CodigoDinamico
   endereco: string
@@ -149,6 +154,7 @@ function ItemCodigo({
   ocupado: boolean
   executar: Executar
   trocar: (c: CodigoDinamico) => void
+  criarPeca: (nome: string, link: string) => void
 }) {
   const [destino, setDestino] = useState(item.destino)
   const [leituras, setLeituras] = useState<LeituraDia[] | null>(null)
@@ -174,57 +180,57 @@ function ItemCodigo({
   }
 
   const verLeituras = async () => {
+    if (leituras) return setLeituras(null)
     const r = await executar(lerLeituras(conexao, item.codigo))
     if (r) setLeituras(r)
   }
 
   const copiar = async () => {
-    await navigator.clipboard.writeText(link)
-    setCopiado(true)
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopiado(true)
+    } catch {
+      await executar(Promise.resolve({ ok: false as const, erro: 'O navegador não deixou copiar. Selecione o link e copie com Ctrl+C.' }))
+    }
   }
 
   return (
-    <article className="space-y-2 rounded-md border border-slate-200 bg-white p-3" aria-label={`Código ${item.codigo}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <strong>{item.nome || item.codigo}</strong>
-        <span className={`rounded px-2 py-0.5 text-xs ${item.ativo ? 'bg-green-100 text-green-800' : 'bg-slate-200 text-slate-700'}`}>
+    <article className={`${estiloPainel} space-y-4`} aria-label={`Código ${item.codigo}`}>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <h3 className="text-lg font-bold">{item.nome || item.codigo}</h3>
+        <span
+          className={`rounded-controle border px-2 py-0.5 text-sm font-semibold ${item.ativo ? 'border-transparent bg-bom-fundo text-bom' : 'border-contorno bg-fundo text-tinta-suave'}`}
+        >
           {item.ativo ? 'Ligado' : 'Desligado'}
         </span>
-        <span className="text-sm text-slate-600">{item.leituras} leitura(s)</span>
+        <span className="ml-auto text-tinta-suave">
+          {item.leituras} {item.leituras === 1 ? 'leitura' : 'leituras'}
+        </span>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <code className="break-all text-sm">{link}</code>
-        <button type="button" className={botao} onClick={copiar}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <code className="font-mono text-sm break-all">{link}</code>
+        <button type="button" className={botao.secundario} onClick={copiar}>
           {copiado ? 'Copiado' : 'Copiar link'}
         </button>
       </div>
-      <label className="block">
-        <span className="text-sm font-medium">Destino</span>
-        <input className={estiloEntrada} value={destino} onChange={(e) => setDestino(e.target.value)} />
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={botao} disabled={ocupado || destino === item.destino} onClick={salvarDestino}>
+      <div className="grid items-end gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
+        <CampoTexto rotulo="Destino" valor={destino} mudar={setDestino} />
+        <button type="button" className={`${botao.secundario} min-h-12`} disabled={ocupado || destino === item.destino} onClick={salvarDestino}>
           Salvar destino
         </button>
-        <button type="button" className={botao} disabled={ocupado} onClick={() => ligar(!item.ativo)}>
+      </div>
+      {leituras && <Leituras leituras={leituras} />}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={botao.forte} onClick={() => criarPeca(item.nome, link)}>
+          Criar peça com este link
+        </button>
+        <button type="button" className={botao.secundario} disabled={ocupado} onClick={() => ligar(!item.ativo)}>
           {item.ativo ? 'Desligar' : 'Ligar'}
         </button>
-        <button type="button" className={botao} disabled={ocupado} onClick={verLeituras}>
-          Leituras dos últimos 30 dias
+        <button type="button" className={botao.secundario} disabled={ocupado} onClick={verLeituras}>
+          {leituras ? 'Esconder leituras' : 'Leituras dos últimos 30 dias'}
         </button>
       </div>
-      {leituras &&
-        (leituras.length === 0 ? (
-          <p className="text-sm text-slate-600">Nenhuma leitura nos últimos 30 dias.</p>
-        ) : (
-          <ul className="text-sm">
-            {leituras.map((l) => (
-              <li key={l.dia}>
-                {l.dia.split('-').reverse().join('/')}: {l.total}
-              </li>
-            ))}
-          </ul>
-        ))}
     </article>
   )
 }

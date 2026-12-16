@@ -17,6 +17,10 @@ const pendentes = new Map<number, (r: Resposta) => void>()
 
 /** Envia um pedido ao Web Worker. Cada pedido recebe a sua própria resposta. */
 function enviar(mensagem: SemId<Mensagem>): Promise<Resposta> {
+  // Navegador muito antigo (ou ambiente de teste) sem Web Worker.
+  if (typeof Worker === 'undefined') {
+    return Promise.resolve({ ok: false, erro: 'Este navegador não consegue gerar a peça. Use uma versão atual do Chrome, Edge, Firefox ou Safari.' })
+  }
   if (!worker) {
     worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (e: MessageEvent<{ id: number; resposta: Resposta }>) => {

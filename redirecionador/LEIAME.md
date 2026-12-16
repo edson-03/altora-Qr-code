@@ -34,7 +34,11 @@ O serviço fica em `http://localhost:8787`. No aplicativo (`npm run dev` na past
 Para testar a troca: crie um código, abra o link curto no navegador, troque o destino na tela e abra o
 link curto de novo.
 
-Testes: `npm test`.
+Testes: `npm test`. Eles rodam no Node com um SQLite em memória no lugar do D1 (o D1 também é SQLite).
+O comportamento no runtime real da Cloudflare se confere com `npm run dev`.
+
+Regra do runtime: `src/index.ts` só pode exportar o handler (`export default`). Funções e constantes
+compartilhadas ficam em `src/regras.ts`.
 
 ## Publicar (só quando decidir)
 

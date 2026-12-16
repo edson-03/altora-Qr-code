@@ -60,7 +60,7 @@ export type NomeElemento = 'titulo' | 'subtitulo' | 'qr' | 'icone' | 'furo'
 
 export const NOMES_ELEMENTOS: Record<NomeElemento, string> = {
   titulo: 'Título',
-  subtitulo: 'Subtítulo',
+  subtitulo: 'Frase de baixo',
   qr: 'QR',
   icone: 'Ícone',
   furo: 'Furo',

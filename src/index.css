@@ -1,1 +1,91 @@
 @import "tailwindcss";
+
+/* Fontes guardadas no projeto: funcionam sem internet e sem instalar pacote. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next Variable";
+  src: url("./fontes/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono Variable";
+  src: url("./fontes/atkinson-hyperlegible-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/* Cores, fontes e cantos do design. Cada cor vira classe: bg-fundo, text-tinta, border-contorno. */
+@theme static {
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, monospace;
+
+  /* Do celular para o computador: menu lateral e editor em duas colunas */
+  --breakpoint-md: 54rem;
+
+  /* Superfícies e texto */
+  --color-fundo: #f4f7f7;
+  --color-superficie: #ffffff;
+  --color-linha: #dbe4e6;
+  --color-contorno: #6f868d;
+  --color-tinta: #10272f;
+  --color-tinta-suave: #49626a;
+  --color-fita: #e0edf0;
+
+  /* Marca: petróleo, branco e laranja. Branco sobre laranja só em letra grande e forte (botao.principal). */
+  --color-marca: #0f4454;
+  --color-sobre-marca: #ffffff;
+  --color-acao: #ff5825;
+  --color-acao-forte: #e94512;
+  --color-sobre-acao: #ffffff;
+
+  /* Menu lateral */
+  --color-menu: #0b3440;
+  --color-menu-realce: #15505f;
+  --color-sobre-menu: #ffffff;
+
+  /* Palco: mesa da impressora (malha e contorno da peça) e balcão do cliente */
+  --color-mesa: #cfe0e3;
+  --color-mesa-malha: #b2cbd0;
+  --color-sobre-mesa: #10272f;
+  --color-realce: #0f4454;
+  --color-parede: #dfeaec;
+  --color-balcao: #b5ced3;
+  --color-sombra: #123742;
+
+  /* Estados: sempre com ícone ou texto junto */
+  --color-bom: #0d6b4c;
+  --color-bom-fundo: #dcf2e7;
+  --color-atencao: #7a4b00;
+  --color-atencao-fundo: #fdedc4;
+  --color-ruim: #c4161c;
+  --color-ruim-fundo: #fde5e3;
+
+  /* Vista de cima */
+  --color-guia-elemento: #0f4454;
+  --color-guia-furo: #b8390c;
+
+  /* Cantos: rounded-marca, rounded-controle, rounded-bloco */
+  --radius-marca: 2px;
+  --radius-controle: 6px;
+  --radius-bloco: 12px;
+
+  /* Altura mínima de toque: min-h-alvo */
+  --spacing-alvo: 44px;
+}
+
+@layer base {
+  body {
+    background: var(--color-fundo);
+    color: var(--color-tinta);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-marca);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

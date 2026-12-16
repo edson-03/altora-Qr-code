@@ -27,6 +27,7 @@ function servicoFalso() {
   })
 }
 
+const criarPeca = vi.fn()
 let fetchFalso: ReturnType<typeof servicoFalso>
 beforeEach(() => {
   localStorage.clear()
@@ -43,7 +44,7 @@ const digitar = (rotulo: string, valor: string, raiz: HTMLElement = document.bod
   fireEvent.change(within(raiz).getByLabelText(rotulo), { target: { value: valor } })
 
 test('token errado mostra erro e não lista nada', async () => {
-  render(<TelaDinamico />)
+  render(<TelaDinamico criarPeca={criarPeca} />)
   digitar('Token de administração', 'errado')
   fireEvent.click(screen.getByRole('button', { name: 'Conectar' }))
   expect((await screen.findByRole('alert')).textContent).toMatch(/Token ausente ou incorreto/)
@@ -51,14 +52,14 @@ test('token errado mostra erro e não lista nada', async () => {
 })
 
 test('sem token nem chama o serviço', async () => {
-  render(<TelaDinamico />)
+  render(<TelaDinamico criarPeca={criarPeca} />)
   fireEvent.click(screen.getByRole('button', { name: 'Conectar' }))
   expect((await screen.findByRole('alert')).textContent).toMatch(/Digite o token/)
   expect(fetchFalso).not.toHaveBeenCalled()
 })
 
 test('cria código, troca destino, desliga e mostra leituras', async () => {
-  render(<TelaDinamico />)
+  render(<TelaDinamico criarPeca={criarPeca} />)
   digitar('Token de administração', 'certo')
   fireEvent.click(screen.getByRole('button', { name: 'Conectar' }))
   await screen.findByText('Nenhum código ainda.')
@@ -82,10 +83,14 @@ test('cria código, troca destino, desliga e mostra leituras', async () => {
 
   fireEvent.click(within(item).getByRole('button', { name: 'Leituras dos últimos 30 dias' }))
   expect(await within(item).findByText('15/12/2026: 3')).toBeTruthy()
+  expect(within(item).getByText('maior dia: 3, em 15/12')).toBeTruthy()
+
+  fireEvent.click(within(item).getByRole('button', { name: 'Criar peça com este link' }))
+  expect(criarPeca).toHaveBeenCalledWith('Loja', 'http://localhost:8787/q/abc2345')
 })
 
 test('destino inválido não vai para o serviço', async () => {
-  render(<TelaDinamico />)
+  render(<TelaDinamico criarPeca={criarPeca} />)
   digitar('Token de administração', 'certo')
   fireEvent.click(screen.getByRole('button', { name: 'Conectar' }))
   await screen.findByText('Nenhum código ainda.')

@@ -1,28 +1,23 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import type { ConteudoSalvo } from '../dados/projetos.ts'
-import { tiposQR, valoresIniciais } from '../qr/catalogo.ts'
+import { TEXTO_EXEMPLO } from '../pecas/modelos.ts'
+import { tiposQR } from '../qr/catalogo.ts'
 import { gerarMatriz } from '../qr/matriz.ts'
 
-/** Estado do formulário de conteúdo do QR: tipo escolhido, valores, texto e matriz. */
-export function useConteudoQR(inicial?: ConteudoSalvo) {
-  const tipoInicial = tiposQR.find((t) => t.id === inicial?.tipoId) ?? tiposQR[0]
-  const [tipo, setTipo] = useState(tipoInicial)
-  const [valores, setValores] = useState(() => ({ ...valoresIniciais(tipoInicial), ...inicial?.valores }))
+/** Campos que ficam em "Mais opções": os marcados como opcionais e os que quase ninguém muda. */
+export const campoOpcional = (c: { nome: string; rotulo: string }) =>
+  c.rotulo.includes('(opcional)') || c.nome === 'seguranca' || c.nome === 'oculta'
 
-  const resultado = tipo.gerar(valores)
+/** Lê o conteúdo do QR: tipo, texto, matriz e o que falta. */
+export function useConteudoQR(conteudo: ConteudoSalvo) {
+  const tipo = tiposQR.find((t) => t.id === conteudo.tipoId) ?? tiposQR[0]
+  const resultado = tipo.gerar(conteudo.valores)
   const texto = resultado.ok ? resultado.texto : null
+  const preenchido = tipo.campos.some((c) => c.tipo !== 'selecao' && c.tipo !== 'caixa' && conteudo.valores[c.nome])
   const matriz = useMemo(() => (texto ? gerarMatriz(texto) : null), [texto])
-
-  const escolherTipo = (id: string) => {
-    const novo = tiposQR.find((t) => t.id === id) ?? tiposQR[0]
-    setTipo(novo)
-    setValores(valoresIniciais(novo))
-  }
-  const mudar = (nome: string, valor: string) => setValores((v) => ({ ...v, [nome]: valor }))
-  const preenchido = tipo.campos.some((c) => c.tipo !== 'selecao' && c.tipo !== 'caixa' && valores[c.nome])
-  const salvo: ConteudoSalvo = { tipoId: tipo.id, valores }
-
-  return { tipo, valores, escolherTipo, mudar, resultado, texto, matriz, preenchido, salvo }
+  /** Matriz para desenhar: a verdadeira ou, sem conteúdo, a de exemplo. */
+  const matrizPrevia = useMemo(() => matriz ?? gerarMatriz(TEXTO_EXEMPLO), [matriz])
+  return { tipo, resultado, texto, preenchido, matriz, matrizPrevia }
 }
 
 export type ConteudoQR = ReturnType<typeof useConteudoQR>

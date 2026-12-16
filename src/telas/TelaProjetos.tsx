@@ -1,230 +1,259 @@
-import { useEffect, useState } from 'react'
-import { lerMesa, LIMITE_MESA, salvarMesa } from '../dados/configuracoes.ts'
-import { importarBackup, montarBackup, validarBackup, type Backup } from '../dados/backup.ts'
+import { useState } from 'react'
+import { botao, estiloEntrada, estiloPagina, estiloPainel, estiloTitulo } from '../componentes/estilos.ts'
+import { CampoTexto } from '../componentes/Formulario.tsx'
+import { QuadroMini } from '../componentes/Miniatura.tsx'
+import type { Avisar } from '../componentes/Recado.tsx'
 import {
   apagarProjeto,
   atualizarProjeto,
   banco,
   duplicarProjeto,
   ETAPAS,
-  listarProjetos,
+  filtrarProjetos,
   NOMES_ETAPAS,
   NOMES_TIPOS,
+  PROXIMO_PASSO,
+  restaurarProjeto,
   type Etapa,
   type Projeto,
 } from '../dados/projetos.ts'
+import { diasAte, textoPrazo } from '../pecas/prazo.ts'
 
-const estiloEntrada = 'mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2'
-const data = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+const COLUNAS: { nome: string; etapas: Etapa[] }[] = [
+  { nome: 'Para imprimir', etapas: ['gerado', 'fila'] },
+  { nome: 'Na impressora', etapas: ['imprimindo'] },
+  { nome: 'Acabamento', etapas: ['impresso', 'montado'] },
+  { nome: 'Entregue', etapas: ['entregue'] },
+]
 
-type Aviso = { erro: boolean; texto: string } | null
+const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
-export function TelaProjetos({ abrir }: { abrir: (p: Projeto) => void }) {
+/** Leva a peça à etapa seguinte, com "Desfazer". Usado também no Início. */
+export async function avancarEtapa(p: Projeto, avisar: Avisar) {
+  await mudarEtapa(p, ETAPAS[ETAPAS.indexOf(p.etapa) + 1], avisar)
+}
+
+async function mudarEtapa(p: Projeto, etapa: Etapa, avisar: Avisar) {
+  await tentar(avisar, async () => {
+    await atualizarProjeto(banco, p.id!, { etapa })
+    avisar(`${p.nome}: ${NOMES_ETAPAS[etapa].toLowerCase()}`, () => tentar(avisar, () => atualizarProjeto(banco, p.id!, { etapa: p.etapa })))
+  })
+}
+
+async function tentar(avisar: Avisar, fazer: () => Promise<unknown>) {
+  try {
+    await fazer()
+  } catch (e) {
+    avisar(`Não deu certo: ${e instanceof Error ? e.message : e}. Tente de novo.`)
+  }
+}
+
+type Acoes = { abrir: (p: Projeto) => void; avisar: Avisar }
+
+/** Produção: as peças guardadas, em quadro por fase ou em lista com tudo editável. */
+export function TelaProjetos({ projetos, abrir, avisar, irParaInicio }: { projetos: Projeto[] | null; irParaInicio: () => void } & Acoes) {
+  const [vista, setVista] = useState<'quadro' | 'lista'>('quadro')
   const [busca, setBusca] = useState('')
   const [etapa, setEtapa] = useState<Etapa | ''>('')
-  const [projetos, setProjetos] = useState<Projeto[] | null>(null)
-  const [versao, setVersao] = useState(0)
-  const [aviso, setAviso] = useState<Aviso>(null)
-  const [backupLido, setBackupLido] = useState<Backup | null>(null)
-
-  const recarregar = () => setVersao((v) => v + 1)
-
-  useEffect(() => {
-    let ativo = true
-    listarProjetos(banco, busca, etapa)
-      .then((lista) => ativo && setProjetos(lista))
-      .catch((e) => ativo && setAviso({ erro: true, texto: `Não consegui ler os projetos: ${e instanceof Error ? e.message : e}` }))
-    return () => {
-      ativo = false
-    }
-  }, [busca, etapa, versao])
-
-  const acao = async (fazer: () => Promise<unknown>, texto: string) => {
-    try {
-      await fazer()
-      setAviso({ erro: false, texto })
-      recarregar()
-    } catch (e) {
-      setAviso({ erro: true, texto: `${e instanceof Error ? e.message : e}` })
-    }
-  }
-
-  const apagar = (p: Projeto) => {
-    if (window.confirm(`Apagar o projeto "${p.nome}"? Isso não pode ser desfeito.`)) {
-      acao(() => apagarProjeto(banco, p.id!), `Projeto "${p.nome}" apagado.`)
-    }
-  }
-
-  const exportar = async () => {
-    const ok = window.confirm(
-      'O backup pode conter senhas de Wi-Fi e chaves Pix dos seus projetos. Guarde o arquivo em lugar seguro e não compartilhe. Exportar?',
-    )
-    if (!ok) return
-    const backup = await montarBackup(banco, lerMesa())
-    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `backup-gerador-qr-3d-${backup.exportadoEm.slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    setAviso({ erro: false, texto: `Backup com ${backup.projetos.length} projeto(s) exportado.` })
-  }
-
-  const lerArquivo = async (arquivo: File | undefined) => {
-    setBackupLido(null)
-    if (!arquivo) return
-    let json: unknown
-    try {
-      json = JSON.parse(await arquivo.text())
-    } catch {
-      setAviso({ erro: true, texto: 'O arquivo não é um JSON válido. Escolha o arquivo .json exportado na tela Projetos.' })
-      return
-    }
-    const r = validarBackup(json)
-    if (!r.ok) {
-      setAviso({ erro: true, texto: r.erro })
-      return
-    }
-    setAviso(null)
-    setBackupLido(r.backup)
-  }
-
-  const importar = async (modo: 'adicionar' | 'substituir') => {
-    if (!backupLido) return
-    if (modo === 'substituir') {
-      const atuais = await banco.projetos.count()
-      const ok = window.confirm(
-        `Isso apaga os ${atuais} projeto(s) deste navegador e coloca os ${backupLido.projetos.length} do backup, além do tamanho da mesa. Continuar?`,
-      )
-      if (!ok) return
-    }
-    await acao(async () => {
-      await importarBackup(banco, backupLido, modo)
-      const { largura, profundidade } = backupLido.mesa
-      const mesaValida = [largura, profundidade].every((v) => v >= LIMITE_MESA.min && v <= LIMITE_MESA.max)
-      if (modo === 'substituir' && mesaValida) salvarMesa(backupLido.mesa)
-    }, `${backupLido.projetos.length} projeto(s) importado(s).`)
-    setBackupLido(null)
-  }
+  const achados = filtrarProjetos(projetos ?? [], busca, etapa)
+  const acoes = { abrir, avisar }
 
   return (
-    <section>
-      <h2 className="text-xl font-semibold">Projetos</h2>
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-        <label className="block">
-          <span className="text-sm font-medium">Buscar por nome ou observação</span>
-          <input className={estiloEntrada} value={busca} onChange={(e) => setBusca(e.target.value)} />
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium">Etapa</span>
-          <select className={estiloEntrada} value={etapa} onChange={(e) => setEtapa(e.target.value as Etapa | '')}>
-            <option value="">Todas</option>
-            {ETAPAS.map((e) => (
-              <option key={e} value={e}>
-                {NOMES_ETAPAS[e]}
-              </option>
-            ))}
-          </select>
-        </label>
+    <main className={estiloPagina}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className={estiloTitulo}>Produção</h1>
+        <div role="group" aria-label="Como ver" className="flex rounded-lg bg-superficie p-0.5 shadow">
+          {(['quadro', 'lista'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={v === vista}
+              onClick={() => setVista(v)}
+              className="min-h-10 cursor-pointer rounded-controle px-4 font-semibold hover:bg-fundo aria-pressed:bg-marca aria-pressed:text-sobre-marca"
+            >
+              {v === 'quadro' ? 'Quadro' : 'Lista'}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {aviso && (
-        <p role={aviso.erro ? 'alert' : 'status'} className={`mt-4 rounded-md p-3 text-sm ${aviso.erro ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-900'}`}>
-          {aviso.texto}
-        </p>
-      )}
-
-      <ul className="mt-4 space-y-3">
-        {projetos?.length === 0 && (
-          <li className="rounded-md bg-slate-100 p-4 text-sm text-slate-600">
-            {busca || etapa ? 'Nenhum projeto encontrado com esse filtro.' : 'Nenhum projeto salvo ainda. Salve um nas telas Criar ou Placas.'}
-          </li>
-        )}
-        {projetos?.map((p) => (
-          <li key={p.id} className="rounded-md border border-slate-200 bg-white p-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-semibold">{p.nome}</h3>
-              <span className="text-xs text-slate-500">
-                {NOMES_TIPOS[p.tipo]} · criado {data(p.criadoEm)} · alterado {data(p.atualizadoEm)}
-              </span>
-            </div>
-            <div className="mt-2 grid gap-3 sm:grid-cols-[auto_1fr]">
-              <label className="block">
-                <span className="text-sm font-medium">Etapa</span>
-                <select
-                  className={estiloEntrada}
-                  value={p.etapa}
-                  onChange={(e) => acao(() => atualizarProjeto(banco, p.id!, { etapa: e.target.value as Etapa }), 'Etapa alterada.')}
-                >
-                  {ETAPAS.map((e) => (
-                    <option key={e} value={e}>
-                      {NOMES_ETAPAS[e]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="text-sm font-medium">Observação</span>
-                <input
-                  className={estiloEntrada}
-                  defaultValue={p.observacao}
-                  onBlur={(e) =>
-                    e.target.value !== p.observacao &&
-                    acao(() => atualizarProjeto(banco, p.id!, { observacao: e.target.value }), 'Observação salva.')
-                  }
-                />
-              </label>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => abrir(p)} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white">
-                Abrir
-              </button>
+      {projetos?.length === 0 ? (
+        <div className={`${estiloPainel} mt-6 max-w-xl`}>
+          <h2 className="text-xl font-bold">Nenhuma peça guardada ainda</h2>
+          <p className="mt-1 text-tinta-suave">Crie uma peça e, no passo Imprimir, use "Guardar na produção". Ela aparece aqui.</p>
+          <button type="button" className={`${botao.forte} mt-4`} onClick={irParaInicio}>
+            Criar a primeira peça
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="mt-5 grid gap-3 md:grid-cols-[minmax(0,1fr)_12.5rem]">
+            <CampoTexto rotulo="Buscar por nome, cliente ou observação" valor={busca} mudar={setBusca} />
+            <label className="block">
+              <span className="text-[0.9375rem] font-semibold">Mostrar etapa</span>
+              <select className={estiloEntrada} value={etapa} onChange={(e) => setEtapa(e.target.value as Etapa | '')}>
+                <option value="">Todas</option>
+                {ETAPAS.map((e) => (
+                  <option key={e} value={e}>
+                    {NOMES_ETAPAS[e]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {projetos && !achados.length ? (
+            <div className="flex flex-wrap items-center gap-2 py-6 text-tinta-suave">
+              <p>Nenhuma peça encontrada com esse filtro.</p>
               <button
                 type="button"
-                onClick={() => acao(() => duplicarProjeto(banco, p.id!), `Cópia de "${p.nome}" criada.`)}
-                className="rounded-md border border-slate-900 px-3 py-1.5 text-sm"
+                className={botao.texto}
+                onClick={() => {
+                  setBusca('')
+                  setEtapa('')
+                }}
               >
-                Duplicar
-              </button>
-              <button type="button" onClick={() => apagar(p)} className="rounded-md border border-red-700 px-3 py-1.5 text-sm text-red-700">
-                Apagar
+                Limpar filtro
               </button>
             </div>
-          </li>
-        ))}
-      </ul>
+          ) : vista === 'quadro' ? (
+            <Quadro projetos={achados} {...acoes} />
+          ) : (
+            <ul className="mt-6 divide-y divide-linha rounded-bloco border border-linha bg-superficie">
+              {achados.map((p) => (
+                <ItemLista key={p.id} projeto={p} {...acoes} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </main>
+  )
+}
 
-      <div className="mt-8 border-t border-slate-200 pt-6">
-        <h3 className="font-semibold">Backup</h3>
-        <p className="mt-1 text-sm text-slate-600">
-          Os projetos ficam só neste navegador. Exporte um backup para guardar ou levar para outro navegador.
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={exportar} className="rounded-md bg-slate-900 px-4 py-2 text-white">
-            Exportar backup
-          </button>
-          <label className="text-sm">
-            <span className="font-medium">Importar backup: </span>
-            <input type="file" accept=".json,application/json" onChange={(e) => lerArquivo(e.target.files?.[0])} />
-          </label>
+/** Com data de entrega primeiro, da mais próxima para a mais distante. */
+const porPrazo = (a: Projeto, b: Projeto) => (a.prazo || '9').localeCompare(b.prazo || '9')
+
+function Quadro({ projetos, ...acoes }: { projetos: Projeto[] } & Acoes) {
+  return (
+    <div className="mt-6 grid items-start gap-x-4 gap-y-7 md:grid-cols-2 xl:grid-cols-4">
+      {COLUNAS.map((c) => {
+        const itens = projetos.filter((p) => c.etapas.includes(p.etapa)).sort(porPrazo)
+        return (
+          <section key={c.nome} aria-label={c.nome} className={itens.length ? '' : 'max-md:hidden'}>
+            <h2 className="flex justify-between border-b-3 border-marca pb-2 text-[1.0625rem] font-bold">
+              {c.nome}
+              <span className="font-normal text-tinta-suave">{itens.length}</span>
+            </h2>
+            {itens.map((p) => (
+              <Cartao key={p.id} projeto={p} {...acoes} />
+            ))}
+            {!itens.length && <p className="py-4 text-sm text-tinta-suave">Nenhuma peça aqui.</p>}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+function Cartao({ projeto: p, abrir, avisar }: { projeto: Projeto } & Acoes) {
+  const quantidade = p.quantidade ?? 1
+  const atrasada = p.etapa !== 'entregue' && p.prazo && diasAte(p.prazo) < 0
+  return (
+    <article aria-label={p.nome} className="mt-3 space-y-2.5 rounded-bloco border border-linha bg-superficie p-3.5">
+      <div className="flex gap-3">
+        <QuadroMini dados={p} />
+        <div className="min-w-0">
+          <h3 className="leading-snug font-bold break-words">{p.nome}</h3>
+          <p className="text-sm text-tinta-suave">{p.cliente || NOMES_TIPOS[p.tipo]}</p>
         </div>
-        {backupLido && (
-          <div className="mt-3 rounded-md bg-blue-50 p-3 text-sm text-blue-950">
-            <p>
-              Backup válido com <strong>{backupLido.projetos.length} projeto(s)</strong>, exportado em {data(backupLido.exportadoEm)}.
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" onClick={() => importar('adicionar')} className="rounded-md bg-slate-900 px-3 py-1.5 text-white">
-                Adicionar aos meus projetos
-              </button>
-              <button type="button" onClick={() => importar('substituir')} className="rounded-md border border-red-700 px-3 py-1.5 text-red-700">
-                Substituir tudo
-              </button>
-            </div>
-          </div>
-        )}
       </div>
-    </section>
+      <p className="text-sm">
+        {quantidade} {quantidade === 1 ? 'unidade' : 'unidades'}
+        {p.prazo && <span className={atrasada ? 'font-semibold text-ruim' : ''}> · entrega {textoPrazo(p.prazo)}</span>}
+        <span className="block text-tinta-suave">
+          {NOMES_ETAPAS[p.etapa]}
+          {p.observacao && ` · ${p.observacao}`}
+        </span>
+      </p>
+      {p.etapa !== 'entregue' && (
+        <button type="button" className={`${botao.secundario} w-full px-2 text-[0.9375rem]`} onClick={() => avancarEtapa(p, avisar)}>
+          {PROXIMO_PASSO[p.etapa]}
+        </button>
+      )}
+      <Botoes projeto={p} abrir={abrir} avisar={avisar} />
+    </article>
+  )
+}
+
+function Botoes({ projeto: p, abrir, avisar }: { projeto: Projeto } & Acoes) {
+  const apagar = () =>
+    tentar(avisar, async () => {
+      await apagarProjeto(banco, p.id!)
+      avisar(`"${p.nome}" apagada.`, () => tentar(avisar, () => restaurarProjeto(banco, p)))
+    })
+  const duplicar = () =>
+    tentar(avisar, async () => {
+      await duplicarProjeto(banco, p.id!)
+      avisar(`Cópia de "${p.nome}" criada.`)
+    })
+  return (
+    <div className="flex justify-between text-sm">
+      <button type="button" className={botao.texto} onClick={() => abrir(p)}>
+        Abrir
+      </button>
+      <button type="button" className={botao.texto} onClick={duplicar}>
+        Duplicar
+      </button>
+      <button type="button" className={botao.perigoTexto} onClick={apagar}>
+        Apagar
+      </button>
+    </div>
+  )
+}
+
+function ItemLista({ projeto: p, ...acoes }: { projeto: Projeto } & Acoes) {
+  return (
+    <li aria-label={p.nome} className="flex flex-wrap items-end gap-x-4 gap-y-3 px-4 py-3.5">
+      <QuadroMini dados={p} />
+      <div className="min-w-44 flex-[1_1_14rem] self-center">
+        <h2 className="leading-snug font-bold break-words">{p.nome}</h2>
+        <p className="text-sm text-tinta-suave">
+          {[
+            NOMES_TIPOS[p.tipo],
+            p.cliente || 'sem cliente',
+            p.prazo ? `entrega ${textoPrazo(p.prazo)}` : 'sem prazo',
+            `criada ${data(p.criadoEm)}`,
+            `alterada ${data(p.atualizadoEm)}`,
+          ].join(' · ')}
+        </p>
+      </div>
+      <label className="block flex-[1_1_9rem]">
+        <span className="text-sm font-semibold">Etapa</span>
+        <select className={estiloEntrada} value={p.etapa} onChange={(e) => mudarEtapa(p, e.target.value as Etapa, acoes.avisar)}>
+          {ETAPAS.map((e) => (
+            <option key={e} value={e}>
+              {NOMES_ETAPAS[e]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block flex-[1_1_12rem]">
+        <span className="text-sm font-semibold">Observação</span>
+        <input
+          key={p.observacao}
+          className={estiloEntrada}
+          defaultValue={p.observacao}
+          onBlur={(e) => {
+            const observacao = e.target.value
+            if (observacao === p.observacao) return
+            tentar(acoes.avisar, async () => {
+              await atualizarProjeto(banco, p.id!, { observacao })
+              acoes.avisar('Observação guardada.')
+            })
+          }}
+        />
+      </label>
+      <Botoes projeto={p} {...acoes} />
+    </li>
   )
 }
