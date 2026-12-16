@@ -54,6 +54,8 @@ export function Previa3D({ partes }: { partes: PartePrevia[] }) {
     observador.observe(caixa)
 
     cenaRef.current = { renderer, scene, camera, controls, grupo, desenhar }
+    // Câmera nova: força o enquadramento (o StrictMode cria a cena duas vezes).
+    ultimoTamanho.current = ''
     return () => {
       observador.disconnect()
       controls.dispose()
