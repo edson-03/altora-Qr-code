@@ -4,6 +4,7 @@ Aplicação pessoal, de um único usuário, que roda no navegador e gera STL e 3
 
 ## Documentos
 - `PLANO.md`: etapas e critérios de conclusão. É a fonte principal.
+- `CONTEXTO.md`: estado atual e decisões; leia antes de começar e atualize ao fim de cada etapa.
 - `docs/engenharia-reversa-qrcodeon.md`: só referência. Se divergir do plano, vale o plano. Ignore nela login, créditos, pagamentos e planos.
 
 ## Como trabalhar

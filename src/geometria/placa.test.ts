@@ -81,6 +81,31 @@ describe('plaquinha sem texto', () => {
   })
 })
 
+describe('partes separadas para o 3MF', () => {
+  test('base e QR fechados, alinhados e com volume somando o total', () => {
+    const placa = gerarPlaca(wasm, matrizQR, { ...PADRAO, texto: 'Oi' }, fonte)
+    const { base, qr } = placa.partes
+    expect(malhaFechada(base.malha)).toBe(true)
+    expect(malhaFechada(qr.malha)).toBe(true)
+    expect(base.volume).toBeGreaterThan(0)
+    expect(qr.volume).toBeGreaterThan(0)
+    expect(base.volume + qr.volume).toBeCloseTo(placa.volume, 3)
+
+    const cb = caixa(base.malha)
+    const cq = caixa(qr.malha)
+    expect(cb.min[2]).toBeCloseTo(0, 4)
+    expect(cb.max[2]).toBeCloseTo(1, 4)
+    expect(cq.min[2]).toBeCloseTo(1, 4) // o QR começa onde a base termina
+    expect(cq.max[2]).toBeCloseTo(1.6, 4)
+    expect(cb.max[1]).toBeCloseTo(placa.medidas.altura, 3)
+    // O relevo fica dentro da base, vista de cima.
+    expect(cq.min[0]).toBeGreaterThanOrEqual(cb.min[0])
+    expect(cq.max[0]).toBeLessThanOrEqual(cb.max[0])
+    expect(cq.min[1]).toBeGreaterThanOrEqual(cb.min[1])
+    expect(cq.max[1]).toBeLessThanOrEqual(cb.max[1])
+  })
+})
+
 describe('orientação: QR não espelhado', () => {
   test('linha 0 no alto e coluna 0 à esquerda', () => {
     const modulo = 1

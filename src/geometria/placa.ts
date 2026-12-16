@@ -12,15 +12,20 @@ export const LETRA_MINIMA = 4
 
 export type Malha = { vertices: Float32Array; triangulos: Uint32Array }
 
+export type Parte = { malha: Malha; volume: number }
+
 export type Placa = {
+  /** Peça unida, para o STL. */
   malha: Malha
   volume: number
+  /** Partes separadas e alinhadas, uma por cor. O QR inclui o texto. */
+  partes: { base: Parte; qr: Parte }
   medidas: { largura: number; altura: number; espessuraTotal: number }
   modulo: number
   alturaLetra: number | null
 }
 
-/** Gera a plaquinha (base + relevo do QR e do texto) como uma peça só. */
+/** Gera a plaquinha: base e relevo (QR + texto) separados, e a peça unida. */
 export function gerarPlaca(wasm: ManifoldToplevel, matriz: MatrizQR, p: ParametrosPlaca, fonte: Font | null): Placa {
   const erros = validarParametros(p)
   if (erros.length) throw new Error(erros.join(' '))
@@ -59,14 +64,13 @@ export function gerarPlaca(wasm: ManifoldToplevel, matriz: MatrizQR, p: Parametr
     const peca = guardar(base.add(relevo))
     if (peca.status() !== 'NoError') throw new Error(`Falha na geometria: ${peca.status()}`)
 
-    const mesh = peca.getMesh()
-    const vertices = new Float32Array(mesh.numVert * 3)
-    for (let i = 0; i < mesh.numVert; i++) {
-      vertices.set(mesh.vertProperties.subarray(i * mesh.numProp, i * mesh.numProp + 3), i * 3)
-    }
     return {
-      malha: { vertices, triangulos: new Uint32Array(mesh.triVerts) },
+      malha: paraMalha(peca),
       volume: peca.volume(),
+      partes: {
+        base: { malha: paraMalha(base), volume: base.volume() },
+        qr: { malha: paraMalha(relevo), volume: relevo.volume() },
+      },
       medidas: { largura: p.largura, altura, espessuraTotal: p.espessura + p.relevo },
       modulo,
       alturaLetra: texto?.alturaLetra ?? null,
@@ -74,4 +78,13 @@ export function gerarPlaca(wasm: ManifoldToplevel, matriz: MatrizQR, p: Parametr
   } finally {
     lixo.forEach((o) => o.delete())
   }
+}
+
+function paraMalha(m: Manifold): Malha {
+  const mesh = m.getMesh()
+  const vertices = new Float32Array(mesh.numVert * 3)
+  for (let i = 0; i < mesh.numVert; i++) {
+    vertices.set(mesh.vertProperties.subarray(i * mesh.numProp, i * mesh.numProp + 3), i * 3)
+  }
+  return { vertices, triangulos: new Uint32Array(mesh.triVerts) }
 }

@@ -147,8 +147,8 @@ Teste a estrutura do ZIP e do XML.
 ```
 
 **Pronto quando:**
-- [ ] O 3MF abre com as duas partes no lugar
-- [ ] Dá para escolher um filamento por parte
+- [x] O 3MF abre com as duas partes no lugar
+- [x] Dá para escolher um filamento por parte
 
 ### MARCO: imprima antes de continuar
 
