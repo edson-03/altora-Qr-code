@@ -99,9 +99,9 @@ e compare o texto lido com o original.
 ```
 
 **Pronto quando:**
-- [ ] O celular lê os seis tipos direto da tela
-- [ ] O Wi-Fi conecta
-- [ ] O app do banco mostra nome e valor corretos no Pix (não precisa pagar)
+- [x] O celular lê os seis tipos direto da tela
+- [x] O Wi-Fi conecta
+- [x] O app do banco mostra nome e valor corretos no Pix (não precisa pagar)
 
 ---
 
