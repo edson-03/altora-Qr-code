@@ -32,3 +32,8 @@ dist-ssr
 
 # Protótipos do design
 Claude outputs/
+
+CLAUDE.md
+PLANO.md
+CONTEXTO.md
+.oxlintrc.json
