@@ -71,7 +71,7 @@ test('cria código, troca destino, desliga e mostra leituras', async () => {
   digitar('Destino', 'minhaloja.com.br')
   fireEvent.click(screen.getByRole('button', { name: 'Criar código' }))
   const item = await screen.findByRole('article', { name: 'Código abc2345' })
-  expect(within(item).getByText('http://localhost:8787/q/abc2345')).toBeTruthy()
+  expect(within(item).getByText('https://qr.altora3d.com.br/q/abc2345')).toBeTruthy()
   expect(JSON.parse(String(fetchFalso.mock.calls.at(-1)![1].body))).toEqual({ nome: 'Loja', destino: 'https://minhaloja.com.br' })
 
   digitar('Destino', 'https://outra.com.br/promo', item)
@@ -86,7 +86,7 @@ test('cria código, troca destino, desliga e mostra leituras', async () => {
   expect(within(item).getByText('maior dia: 3, em 15/12')).toBeTruthy()
 
   fireEvent.click(within(item).getByRole('button', { name: 'Criar peça com este link' }))
-  expect(criarPeca).toHaveBeenCalledWith('Loja', 'http://localhost:8787/q/abc2345')
+  expect(criarPeca).toHaveBeenCalledWith('Loja', 'https://qr.altora3d.com.br/q/abc2345')
 })
 
 test('destino inválido não vai para o serviço', async () => {

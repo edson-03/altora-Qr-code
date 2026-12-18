@@ -7,7 +7,10 @@ import { criarD1Falso, type D1Falso } from './d1Falso.ts'
 const schema = readFileSync(new URL('../schema.sql', import.meta.url), 'utf-8')
 let banco: D1Falso
 let env: Env
-const SELF = { fetch: (url: string, init?: RequestInit) => servico.fetch(new Request(url, init), env) }
+// Tarefas que o Worker deixa rodando depois de responder (ctx.waitUntil).
+let pendentes: Promise<unknown>[] = []
+const ctx = { waitUntil: (p: Promise<unknown>) => void pendentes.push(p), passThroughOnException: () => {} } as unknown as ExecutionContext
+const SELF = { fetch: (url: string, init?: RequestInit) => servico.fetch(new Request(url, init), env, ctx) }
 
 const BASE = 'https://qr.exemplo'
 const TOKEN = 'token-de-teste'
@@ -24,6 +27,7 @@ const criar = async (destino: string, nome = '') => {
 const abrir = (codigo: string) => SELF.fetch(`${BASE}/q/${codigo}`)
 
 beforeEach(() => {
+  pendentes = []
   banco = criarD1Falso(schema)
   env = { BANCO: banco as unknown as D1Database, TOKEN_ADMIN: TOKEN, ORIGENS: 'http://localhost:5173' }
 })
@@ -78,6 +82,7 @@ describe('redirecionamento', () => {
   test('conta leituras por dia, sem guardar dados do visitante', async () => {
     const { codigo } = await criar('https://loja.com.br')
     for (let i = 0; i < 3; i++) await abrir(codigo)
+    await Promise.all(pendentes)
     const r = await admin(`/codigos/${codigo}/leituras`)
     const hoje = new Date().toISOString().slice(0, 10)
     expect(await r.json()).toEqual([{ dia: hoje, total: 3 }])
@@ -85,6 +90,25 @@ describe('redirecionamento', () => {
     expect(lista[0].leituras).toBe(3)
     // A tabela só tem código, dia e total.
     expect(banco.colunas('leituras')).toEqual(['codigo', 'dia', 'total'])
+  })
+
+  test('se a contagem falhar, a placa ainda abre o destino', async () => {
+    const { codigo } = await criar('https://loja.com.br')
+    // Banco que recusa só a gravação da leitura (ex.: limite diário estourado).
+    const original = env.BANCO
+    env = {
+      ...env,
+      BANCO: {
+        prepare: (sql: string) =>
+          sql.startsWith('INSERT INTO leituras')
+            ? { bind: () => ({ run: async () => Promise.reject(new Error('limite do dia')) }) }
+            : original.prepare(sql),
+      } as unknown as D1Database,
+    }
+    const r = await abrir(codigo)
+    expect(r.status).toBe(302)
+    expect(r.headers.get('Location')).toBe('https://loja.com.br/')
+    await Promise.all(pendentes) // a falha da contagem não vira erro solto
   })
 })
 

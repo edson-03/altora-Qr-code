@@ -23,17 +23,21 @@ function pagina(status: number, titulo: string, texto: string): Response {
   return new Response(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
 }
 
-async function redirecionar(env: Env, codigo: string): Promise<Response> {
+async function redirecionar(env: Env, ctx: ExecutionContext, codigo: string): Promise<Response> {
   const linha = await env.BANCO.prepare('SELECT destino, ativo FROM codigos WHERE codigo = ?')
     .bind(codigo)
     .first<Pick<Codigo, 'destino' | 'ativo'>>()
   if (!linha) return pagina(404, 'QR não encontrado', 'Este código não existe. Confira se o QR está inteiro e bem iluminado.')
   if (!linha.ativo) return pagina(410, 'QR desativado', 'Este QR foi desativado pelo responsável.')
-  await env.BANCO.prepare(
-    'INSERT INTO leituras (codigo, dia, total) VALUES (?, ?, 1) ON CONFLICT (codigo, dia) DO UPDATE SET total = total + 1',
+  // A contagem roda depois da resposta: se falhar (ex.: limite do dia), a placa abre o destino mesmo assim.
+  ctx.waitUntil(
+    env.BANCO.prepare(
+      'INSERT INTO leituras (codigo, dia, total) VALUES (?, ?, 1) ON CONFLICT (codigo, dia) DO UPDATE SET total = total + 1',
+    )
+      .bind(codigo, hoje())
+      .run()
+      .catch(() => {}),
   )
-    .bind(codigo, hoje())
-    .run()
   return new Response(null, { status: 302, headers: { Location: linha.destino, 'Cache-Control': 'no-store' } })
 }
 
@@ -161,12 +165,12 @@ async function administrar(env: Env, pedido: Request, partes: string[]): Promise
 }
 
 export default {
-  async fetch(pedido: Request, env: Env): Promise<Response> {
+  async fetch(pedido: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(pedido.url)
     const partes = url.pathname.split('/').filter(Boolean)
 
     if (partes[0] === 'q' && partes.length === 2 && (pedido.method === 'GET' || pedido.method === 'HEAD')) {
-      return redirecionar(env, partes[1].toLowerCase())
+      return redirecionar(env, ctx, partes[1].toLowerCase())
     }
 
     if (partes[0] === 'api') {

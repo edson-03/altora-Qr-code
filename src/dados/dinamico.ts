@@ -15,7 +15,8 @@ export type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: string }
 
 const CHAVE_ENDERECO = 'qr3d.dinamico.endereco'
 const CHAVE_TOKEN = 'qr3d.dinamico.token'
-export const ENDERECO_PADRAO = 'http://localhost:8787'
+/** Endereço publicado; fica gravado nas placas. O serviço local (localhost:8787) é só para testes. */
+export const ENDERECO_PADRAO = 'https://qr.altora3d.com.br'
 
 /** O endereço fica neste navegador; o token só até fechar a aba. */
 export function lerConexao(): Conexao {
@@ -49,7 +50,7 @@ async function pedir<T>(c: Conexao, caminho: string, metodo = 'GET', corpo?: unk
   } catch {
     return {
       ok: false,
-      erro: `Não consegui falar com o serviço em ${c.endereco}. Confira o endereço e se ele está rodando (npm run dev na pasta redirecionador).`,
+      erro: `Não consegui falar com o serviço em ${c.endereco}. Confira o endereço e a sua internet e tente de novo.`,
     }
   }
   const dados = await resposta.json().catch(() => null)

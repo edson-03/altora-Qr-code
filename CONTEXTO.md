@@ -91,6 +91,8 @@ Estado atual e decisões já tomadas. Leia antes de começar uma etapa e atualiz
 - Domínio: `qr.altora3d.com.br` (domínio comprado na Hostinger, DNS na Cloudflare). Ligado pelo `routes` com `custom_domain` no `wrangler.jsonc`; não criar registro DNS `qr` à mão. O endereço fica gravado nas peças: trocar exige reimprimir.
 - Banco D1 na nuvem: id no `wrangler.jsonc` (não é segredo). O `wrangler d1 create` acrescenta sozinho uma entrada duplicada com `remote: true`; manter só a do binding `BANCO`.
 - `GET /q/:codigo`: 302 com `no-store`; 404 se não existe; 410 com página "QR desativado" se desligado. Leituras: só código, dia (UTC) e total.
+- A contagem da leitura roda em `ctx.waitUntil` e ignora falha: a placa abre o destino mesmo se o banco recusar a gravação (ex.: limite do dia).
+- No app, o endereço padrão do serviço é `https://qr.altora3d.com.br`; `localhost:8787` só para testes, nunca para criar códigos de placas.
 - Administração em `/api/codigos` (listar, criar, PATCH destino/nome/ativo, leituras por dia), com `Authorization: Bearer`. Token comparado por SHA-256 em tempo constante. Sem token configurado, tudo é recusado.
 - Códigos: 7 caracteres de `23456789abcdefghjkmnpqrstuvwxyz` (sem 0, o, 1, l, i), sorteio sem viés com `crypto`, nova tentativa se repetir.
 - CORS só para os endereços em `ORIGENS` (`wrangler.jsonc`, padrão `http://localhost:5173`).
