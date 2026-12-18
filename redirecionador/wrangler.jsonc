@@ -20,7 +20,7 @@
 	],
 	"vars": {
 		// Endereços do aplicativo que podem usar a administração, separados por vírgula.
-		"ORIGENS": "http://localhost:5173"
+		"ORIGENS": "http://localhost:5173,https://altora-qr-code.vercel.app"
 	}
 	// O token NÃO fica aqui. No computador: arquivo .dev.vars com TOKEN_ADMIN=...
 	// Ao publicar: "wrangler secret put TOKEN_ADMIN".
