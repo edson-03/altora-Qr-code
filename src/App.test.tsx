@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
 import { banco, criarProjeto } from './dados/projetos.ts'
 import { lerRascunhos } from './dados/rascunhos.ts'
@@ -149,5 +149,39 @@ test('na aparência, cada ajuste fino continua disponível', () => {
     'Chip NFC por dentro', 'Ícone ou logotipo',
   ]) {
     expect(screen.getAllByLabelText(rotulo).length, rotulo).toBeGreaterThan(0)
+  }
+})
+
+test('baixa a imagem do QR em PNG, JPG e SVG', async () => {
+  // O jsdom não desenha em canvas: imita só o que a exportação usa.
+  vi.stubGlobal('ImageData', class {})
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ putImageData: vi.fn() } as unknown as CanvasRenderingContext2D)
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (pronto, tipo) { pronto(new Blob(['x'], { type: tipo })) })
+  const baixados: { nome: string; tipo: string }[] = []
+  let ultimo: Blob | null = null
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => ((ultimo = b as Blob), 'blob:x'))
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    baixados.push({ nome: this.download, tipo: ultimo!.type })
+  })
+  try {
+    render(<App />)
+    clicar(/^Cardápio/)
+    expect(screen.queryByRole('button', { name: 'Baixar PNG' })).toBeNull() // só com QR válido
+    digitar('Endereço', 'cafedaserra.com.br')
+    clicar('Baixar PNG')
+    clicar('Baixar JPG')
+    clicar('Baixar SVG')
+    await waitFor(() => expect(baixados).toHaveLength(3))
+    expect(baixados).toEqual(
+      expect.arrayContaining([
+        { nome: 'qr-link.png', tipo: 'image/png' },
+        { nome: 'qr-link.jpg', tipo: 'image/jpeg' },
+        { nome: 'qr-link.svg', tipo: 'image/svg+xml' },
+      ]),
+    )
+  } finally {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   }
 })

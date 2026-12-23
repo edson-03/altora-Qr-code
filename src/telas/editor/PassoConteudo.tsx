@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { Aviso } from '../../componentes/Aviso.tsx'
 import { CamposQR } from '../../componentes/CamposQR.tsx'
+import { botao } from '../../componentes/estilos.ts'
 import { Ativo, Bloco, CampoTexto, Opcoes } from '../../componentes/Formulario.tsx'
 import { QrSvg } from '../../componentes/QrSvg.tsx'
 import type { ConteudoQR } from '../../componentes/useConteudoQR.ts'
 import type { ConfigProjeto, ConteudoSalvo } from '../../dados/projetos.ts'
+import { baixarImagemQR, type FormatoImagem } from '../../exportar/imagemQR.ts'
 import { MAX_NOMES } from '../../geometria/chaveiros.ts'
 import { comConfig, conteudoVazio, MODELOS } from '../../pecas/modelos.ts'
 import { nomesDe } from '../../pecas/usePecaGerada.ts'
@@ -17,6 +20,8 @@ const PERGUNTA: Record<string, string> = {
   pix: 'Quem vai receber?',
   wifi: 'Qual é a rede?',
 }
+
+const FORMATOS: FormatoImagem[] = ['png', 'jpg', 'svg']
 
 const comConteudo = (d: ConfigProjeto, conteudo: ConteudoSalvo) => ({ ...d, config: { ...d.config, conteudo } }) as ConfigProjeto
 
@@ -34,6 +39,7 @@ export function trocarTipo(d: ConfigProjeto, tipoId: string): ConfigProjeto {
 /** Passo 1: o que o QR guarda e, nos chaveiros, os nomes. */
 export function PassoConteudo({ dados, mudar, conteudo }: { dados: ConfigProjeto; mudar: (d: ConfigProjeto) => void; conteudo: ConteudoQR }) {
   const { tipo, resultado, texto, preenchido, matriz } = conteudo
+  const [erroImagem, setErroImagem] = useState<string | null>(null)
   const tipos = (
     <Opcoes
       rotulo="Tipo de QR"
@@ -58,6 +64,26 @@ export function PassoConteudo({ dados, mudar, conteudo }: { dados: ConfigProjeto
           </div>
         </div>
       )}
+      {matriz && texto && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Baixar imagem do QR">
+          {FORMATOS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              className={botao.secundario}
+              onClick={() =>
+                baixarImagemQR(matriz, f, `qr-${tipo.id}`).then(
+                  () => setErroImagem(null),
+                  () => setErroImagem('Não deu para criar a imagem neste navegador. Tente o SVG ou use outro navegador.'),
+                )
+              }
+            >
+              Baixar {f.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      )}
+      {erroImagem && <Aviso tipo="ruim">{erroImagem}</Aviso>}
     </>
   )
 
